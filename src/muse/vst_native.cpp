@@ -29,6 +29,7 @@
 #include <QMenu>
 #include <QApplication>
 #include <QMessageBox>
+#include <QFileInfo>
 
 #include <stdlib.h>
 #include <assert.h>
@@ -469,6 +470,34 @@ VstNativeSynth::VstNativeSynth(const MusEPlugin::PluginScanInfoStruct& info)
   _vst_version = info._apiVersionMajor;
   _flags = info._vstPluginFlags;
   _usesTransportSource = info._vstPluginFlags & MusEPlugin::canReceiveVstTimeInfo;
+  _isBridged = false;
+}
+
+//---------------------------------------------------------
+//   detectBridge
+//   Whether the library is a bridge which runs a Windows plugin in Wine
+//    (yabridge, LinVst, airwave etc.), where every call to the plugin is
+//    a round trip to another process.
+//   Called when the library has just been loaded.
+//---------------------------------------------------------
+
+void VstNativeSynth::detectBridge()
+{
+  // yabridge (4.0 and later) exports this from its chainloader library.
+  _isBridged = _qlib.resolve("yabridge_version") != nullptr;
+
+  // The bridges put the Linux library next to the Windows dll of the same name.
+  if(!_isBridged)
+  {
+    const QString base = absolutePath() + QLatin1Char('/') + completeBaseName();
+    _isBridged = QFileInfo::exists(base + QStringLiteral(".dll")) ||
+                 QFileInfo::exists(base + QStringLiteral(".DLL")) ||
+                 QFileInfo::exists(base + QStringLiteral(".Dll"));
+  }
+
+  if(MusEGlobal::debugMsg)
+    fprintf(stderr, "VstNativeSynth: %s is %s\n", _qlib.fileName().toLocal8Bit().constData(),
+            _isBridged ? "a bridged (Wine) plugin" : "a native plugin");
 }
 
 //---------------------------------------------------------
@@ -488,6 +517,7 @@ bool VstNativeSynth::reference()
         _qlib.fileName().toLocal8Bit().constData(), _qlib.errorString().toLocal8Bit().constData());
       return false;
     }
+    detectBridge();
   }
 
   ++_references;
@@ -2838,7 +2868,11 @@ bool VstNativeSynthIF::getData(MidiPort* /*mp*/, unsigned pos, int ports, unsign
   //  preventing anything else from activating this code, such as a plugin's own midi-to-control mapping which
   //  as mentioned does not inform us in any other way.
   // So, we CANNOT disable controller streams here.
-  for(unsigned long k = 0; k < in_ctrls; ++k)
+  //
+  // Reading all parameters in every cycle can be very expensive, especially with bridged
+  //  plugins (Windows plugins in Wine), so the poller reads only those that the configured
+  //  mode asks for in this cycle.
+  _paramPoller.poll(in_ctrls, nframes, _synth->isBridged(), [&](unsigned long k)
   {
     const float curval = getParameter(k);
     // Has the plugin's parameter changed, compared to our cached value?
@@ -2883,7 +2917,7 @@ bool VstNativeSynthIF::getData(MidiPort* /*mp*/, unsigned pos, int ports, unsign
       // No! We cannot disable controllers here.
       //enableController(k, false);
     }
-  }
+  });
 
   // TODO: Should we implement emulated bypass for plugins without a bypass feature?
   //       That could be very difficult. How to determine any relationships between

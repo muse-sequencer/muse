@@ -1,3 +1,11 @@
+30.11.2026
+    - Linux VST: Limit plugin parameter scanning as it may take a lot of CPU with 
+       many parameters. Especially with wine bridged plugins. There are new 
+       options in Global Settings/Audio to reduce the impact or completely skip 
+       the scanning. Wine Bridged plugins can be detected and handled separately.
+       Default setting is 'every cycle' (as before) for native plugins and 
+       'reduced' for bridged plugins, which means they execute the scanning 
+       over a longer period of time (250 ms by default). (rj)
 21.11.2026
     - Cherry-pick PR 1329:2289e805233cf1b48710fea98e6063ccecd14706
       Low jitter timer monotonic and various bug fixes. (Tim)
