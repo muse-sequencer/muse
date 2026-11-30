@@ -3382,6 +3382,56 @@ bool PluginI::setCustomData(const std::vector<QString>&
    return hasCustomData;
 }
 
+//---------------------------------------------------------
+//   VstParamPoller::schedule
+//---------------------------------------------------------
+
+unsigned long VstParamPoller::schedule(unsigned long nparams, unsigned long nframes, bool bridged, unsigned long *first)
+{
+  *first = 0;
+  if(nparams == 0)
+    return 0;
+
+  const int mode = bridged ? MusEGlobal::config.vstParamPollBridged : MusEGlobal::config.vstParamPollNative;
+  switch(mode)
+  {
+    case MusEGlobal::VstParamPollOff:
+      _carry = 0.0;
+    return 0;
+
+    case MusEGlobal::VstParamPollReduced:
+    {
+      // Read a share of the parameters in each cycle, so that all of them
+      //  are read once in each configured period.
+      int ms = MusEGlobal::config.vstParamPollPeriod;
+      if(ms < 1)
+        ms = 1;
+      const double sweep_frames = double(ms) * double(MusEGlobal::sampleRate) / 1000.0;
+      _carry += double(nparams) * double(nframes) / sweep_frames;
+      unsigned long count = (unsigned long)_carry;
+      if(count == 0)
+        return 0;
+      if(count >= nparams)
+      {
+        count = nparams;
+        _carry = 0.0;
+      }
+      else
+        _carry -= double(count);
+
+      if(_next >= nparams)
+        _next = 0;
+      *first = _next;
+      _next = (_next + count) % nparams;
+      return count;
+    }
+
+    case MusEGlobal::VstParamPollEveryCycle:
+    default:
+    return nparams;
+  }
+}
+
 LADSPA_Handle Plugin::instantiate(PluginI *)
 {
   if(!reference())
@@ -4901,9 +4951,15 @@ void PluginI::apply(unsigned pos, unsigned long n,
   //  preventing anything else from activating this code, such as a plugin's own midi-to-control mapping which
   //  as mentioned does not inform us in any other way.
   // So, we CANNOT disable controller streams here.
+#ifdef VST_NATIVE_SUPPORT
+  //
+  // Reading all parameters in every cycle can be very expensive, especially with bridged
+  //  plugins (Windows plugins in Wine), so the poller reads only those that the configured
+  //  mode asks for in this cycle.
   if(pluginType() == MusEPlugin::PluginTypeLinuxVST)
   {
-    for(unsigned long k = 0; k < controlPorts; ++k)
+    const bool bridged = static_cast<VstNativePluginWrapper *>(_plugin)->isBridged();
+    _vstParamPoller.poll(controlPorts, n, bridged, [&](unsigned long k)
     {
       const float curval = param(k);
       // Has the plugin's parameter changed, compared to our cached value?
@@ -4949,8 +5005,9 @@ void PluginI::apply(unsigned pos, unsigned long n,
         //enableController(k, false);
         //messprinted = true;
       }
-    }
+    });
   }
+#endif
 
   int cur_slice = 0;
   while(sample < fin_nsamp)

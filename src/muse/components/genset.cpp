@@ -138,6 +138,9 @@ GlobalSettingsConfig::GlobalSettingsConfig(QWidget* parent)
 #ifndef HAVE_RTAUDIO
       deviceAudioBackendComboBox->setDisabled(true);
 #endif
+#ifndef VST_NATIVE_SUPPORT
+      vstParamPollGroupBox->setVisible(false);
+#endif
 
       for (int i = 0; i < MusEGlobal::numAudioSampleRates; i++){
         deviceAudioRate->addItem(QString::number(MusEGlobal::selectableAudioSampleRates[i]),i);
@@ -506,6 +509,9 @@ void GlobalSettingsConfig::updateSettings()
       denormalCheckBox->setChecked(MusEGlobal::config.useDenormalBias);
       outputLimiterCheckBox->setChecked(MusEGlobal::config.useOutputLimiter);
       vstInPlaceCheckBox->setChecked(MusEGlobal::config.vstInPlace);
+      vstParamPollNativeComboBox->setCurrentIndex(MusEGlobal::config.vstParamPollNative);
+      vstParamPollBridgedComboBox->setCurrentIndex(MusEGlobal::config.vstParamPollBridged);
+      vstParamPollPeriodSpinBox->setValue(MusEGlobal::config.vstParamPollPeriod);
       revertPluginNativeGUIScalingCheckBox->setChecked(MusEGlobal::config.noPluginScaling);
 //      openMDIWinMaximizedCheckBox->setChecked(MusEGlobal::config.openMDIWinMaximized);
       keepTransportWindowOnTopCheckBox->setChecked(MusEGlobal::config.keepTransportWindowOnTop);
@@ -619,6 +625,9 @@ void GlobalSettingsConfig::apply()
       MusEGlobal::config.useDenormalBias = denormalCheckBox->isChecked();
       MusEGlobal::config.useOutputLimiter = outputLimiterCheckBox->isChecked();
       MusEGlobal::config.vstInPlace  = vstInPlaceCheckBox->isChecked();
+      MusEGlobal::config.vstParamPollNative = vstParamPollNativeComboBox->currentIndex();
+      MusEGlobal::config.vstParamPollBridged = vstParamPollBridgedComboBox->currentIndex();
+      MusEGlobal::config.vstParamPollPeriod = vstParamPollPeriodSpinBox->value();
       MusEGlobal::config.rtcTicks    = rtcResolutions[rtcticks];
       MusEGlobal::config.warnIfBadTiming = warnIfBadTimingCheckBox->isChecked();
       MusEGlobal::config.warnOnFileVersions = warnOnFileVersionsCheckBox->isChecked();
