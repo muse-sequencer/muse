@@ -1168,8 +1168,8 @@ bool PluginConfiguration::readProperties(Xml& xml, const Xml::Token& token)
               // The controller's rack position bits will have already been stripped away by the write.
               if(!_ctrlListList.add(l))
               {
-                delete l;
                 fprintf(stderr, "PluginConfiguration::readProperties: Error: Could not add controller #%d!\n", l->id());
+                delete l;
               }
             }
             else
