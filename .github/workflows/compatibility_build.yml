@@ -45,7 +45,7 @@ jobs:
       working-directory: ${{runner.workspace}}/build
       run: |
         REPO_PATH=$GITHUB_WORKSPACE/src  
-        cmake $REPO_PATH -DCMAKE_BUILD_TYPE=$BUILD_TYPE -DCMAKE_SHARED_LINKER_FLAGS=-Wl,--no-undefined -DMODULES_BUILD_STATIC=ON
+        cmake $REPO_PATH -DCMAKE_BUILD_TYPE=$BUILD_TYPE -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_SHARED_LINKER_FLAGS=-Wl,--no-undefined -DMODULES_BUILD_STATIC=ON
         
     - name: Build
       working-directory: ${{runner.workspace}}/build
@@ -57,20 +57,6 @@ jobs:
       run: |
         make -j3 DESTDIR=appdir install ; find appdir/
 
-
-        echo "=== Installed application files ==="
-        find appdir/usr -type f | head -100
-
-        echo "=== Qt libraries in AppDir ==="
-        find appdir -iname '*qt5*'
-
-        echo "=== Qt dependencies of MusE ==="
-        find appdir -type f -executable -exec sh -c '
-          echo "Checking: $1"
-          ldd "$1" 2>/dev/null | grep -i qt || true
-        ' _ {} \;
-
-        
         find appdir \( -name "moc_*" -or -name "*.o" -or -name "qrc_*" -or -name "Makefile*" -or -name "*.a" \) -exec rm {} \;
         wget https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
         wget https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
@@ -78,12 +64,19 @@ jobs:
         wget https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases/download/continuous/linuxdeploy-plugin-appimage-x86_64.AppImage
         chmod +x linuxdeploy*.AppImage linuxdeploy-plugin-gtk.sh
         
-        export MUSEDIR=$(basename -a ${{runner.workspace}}/build/appdir/usr/lib/muse-*)      
-        LIB_MODULES=${{runner.workspace}}/build/appdir/usr/lib/$MUSEDIR/modules
-        LIB_PLUGINS=${{runner.workspace}}/build/appdir/usr/lib/$MUSEDIR/plugins
-        LIB_SYNTHI=${{runner.workspace}}/build/appdir/usr/lib/$MUSEDIR/synthi
-        LIB_CONV=${{runner.workspace}}/build/appdir/usr/lib/$MUSEDIR/converters
-        export LD_LIBRARY_PATH=$LIB_MODULES:$LIB_PLUGINS:$LIB_SYNTHI:$LIB_CONV:$LD_LIBRARY_PATH
+        # Find MusE libraries and plugins
+        export MUSEDIR=$(basename -a appdir/usr/lib/muse-*)
+        LIB_MODULES=appdir/usr/lib/$MUSEDIR/modules
+        LIB_PLUGINS=appdir/usr/lib/$MUSEDIR/plugins
+        LIB_SYNTHI=appdir/usr/lib/$MUSEDIR/synthi
+        LIB_CONV=appdir/usr/lib/$MUSEDIR/converters
+
+        # Deploy executable dependencies FIRST
+        ./linuxdeploy-x86_64.AppImage \
+          --appdir appdir \
+          --executable appdir/usr/bin/muse4 \
+          --executable appdir/usr/bin/muse_plugin_scan \
+          --executable appdir/usr/bin/grepmidi
         
         # install GTK library dependencies for LV2 uis
         sudo apt-get install -y patchelf libgtk2.0-dev libglib2.0-dev librsvg2-dev 
