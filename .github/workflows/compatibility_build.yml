@@ -74,6 +74,7 @@ jobs:
         # Deploy executable dependencies FIRST
         ./linuxdeploy-x86_64.AppImage \
           --appdir appdir \
+          --library-path "$LIB_MODULES:$LIB_PLUGINS:$LIB_SYNTHI:$LIB_CONV" \          
           --executable appdir/usr/bin/muse4 \
           --executable appdir/usr/bin/muse_plugin_scan \
           --executable appdir/usr/bin/grepmidi
