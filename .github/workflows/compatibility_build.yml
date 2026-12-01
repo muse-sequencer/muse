@@ -52,25 +52,24 @@ jobs:
       run: 
         cmake --build . --config $BUILD_TYPE -j3
 
-    - name: Diagnose Qt
+    - name: Create AppImage
       working-directory: ${{runner.workspace}}/build
       run: |
-        echo "=== CMake Qt configuration ==="
-        grep -i qt CMakeCache.txt || true
+        make -j3 DESTDIR=appdir install ; find appdir/
+
 
         echo "=== Installed application files ==="
-        find appdir/usr -type f -executable
+        find appdir/usr -type f | head -100
 
         echo "=== Qt libraries in AppDir ==="
         find appdir -iname '*qt5*'
 
         echo "=== Qt dependencies of MusE ==="
-        ldd appdir/usr/bin/muse | grep -i qt || true    
-        
-    - name: Create AppImage
-      working-directory: ${{runner.workspace}}/build
-      run: |
-        make -j3 DESTDIR=appdir install ; find appdir/
+        find appdir -type f -executable -exec sh -c '
+          echo "Checking: $1"
+          ldd "$1" 2>/dev/null | grep -i qt || true
+        ' _ {} \;
+
         
         find appdir \( -name "moc_*" -or -name "*.o" -or -name "qrc_*" -or -name "Makefile*" -or -name "*.a" \) -exec rm {} \;
         wget https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
