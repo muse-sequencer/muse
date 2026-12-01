@@ -57,14 +57,6 @@ jobs:
       run: |
         make -j3 DESTDIR=appdir install ; find appdir/
 
-
-        echo "=== MusE module libraries ==="
-        find appdir -name 'libmuse*.so*'
-
-        echo "=== Module dependencies ==="
-        ldd appdir/usr/bin/muse_plugin_scan
-
-
         find appdir \( -name "moc_*" -or -name "*.o" -or -name "qrc_*" -or -name "Makefile*" -or -name "*.a" \) -exec rm {} \;
         wget https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
         wget https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
@@ -90,6 +82,14 @@ jobs:
         # install GTK library dependencies for LV2 uis
         sudo apt-get install -y patchelf libgtk2.0-dev libglib2.0-dev librsvg2-dev 
 
+
+
+        export LD_LIBRARY_PATH="$LIB_MODULES:$LIB_PLUGINS:$LIB_SYNTHI:$LIB_CONV:$LD_LIBRARY_PATH"
+
+        echo "=== Checking MusE module resolution ==="
+        ldd appdir/usr/bin/muse_plugin_scan
+
+
         export DEPLOY_GTK_VERSION=2
         ./linuxdeploy-x86_64.AppImage --appdir appdir --plugin=gtk
         
@@ -99,7 +99,8 @@ jobs:
         echo '#! /usr/bin/env bash' > appdir/AppRun
         echo 'set -e' >> appdir/AppRun
         echo 'this_dir=$(readlink -f $(dirname "$0"))' >> appdir/AppRun
-        echo 'export LD_LIBRARY_PATH="$this_dir"/usr/lib:$LD_LIBRARY_PATH' >> appdir/AppRun
+        # echo 'export LD_LIBRARY_PATH="$this_dir"/usr/lib:$LD_LIBRARY_PATH' >> appdir/AppRun
+        echo 'export LD_LIBRARY_PATH="$this_dir"/usr/lib/muse-4.3/modules:"$this_dir"/usr/lib/muse-4.3/plugins:"$this_dir"/usr/lib/muse-4.3/synthi:"$this_dir"/usr/lib/muse-4.3/converters:"$this_dir"/usr/lib:"$LD_LIBRARY_PATH"' >> appdir/AppRun
         echo 'exec "$this_dir"/AppRun.wrapped "$@"' >> appdir/AppRun
         
         export VERSION=compatibility #linuxdeployqt uses this for naming the file
