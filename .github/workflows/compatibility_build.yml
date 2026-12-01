@@ -52,6 +52,21 @@ jobs:
       run: 
         cmake --build . --config $BUILD_TYPE -j3
 
+    - name: Diagnose Qt
+      working-directory: ${{runner.workspace}}/build
+      run: |
+        echo "=== CMake Qt configuration ==="
+        grep -i qt CMakeCache.txt || true
+
+        echo "=== Installed application files ==="
+        find appdir/usr -type f -executable
+
+        echo "=== Qt libraries in AppDir ==="
+        find appdir -iname '*qt5*'
+
+        echo "=== Qt dependencies of MusE ==="
+        ldd appdir/usr/bin/muse | grep -i qt || true    
+        
     - name: Create AppImage
       working-directory: ${{runner.workspace}}/build
       run: |
