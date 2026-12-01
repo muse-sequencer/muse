@@ -57,6 +57,14 @@ jobs:
       run: |
         make -j3 DESTDIR=appdir install ; find appdir/
 
+
+        echo "=== MusE module libraries ==="
+        find appdir -name 'libmuse*.so*'
+
+        echo "=== Module dependencies ==="
+        ldd appdir/usr/bin/muse_plugin_scan
+
+
         find appdir \( -name "moc_*" -or -name "*.o" -or -name "qrc_*" -or -name "Makefile*" -or -name "*.a" \) -exec rm {} \;
         wget https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
         wget https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
@@ -72,12 +80,12 @@ jobs:
         LIB_CONV=appdir/usr/lib/$MUSEDIR/converters
 
         # Deploy executable dependencies FIRST
-        ./linuxdeploy-x86_64.AppImage \
-          --appdir appdir \
-          --library-path "$LIB_MODULES:$LIB_PLUGINS:$LIB_SYNTHI:$LIB_CONV" \          
-          --executable appdir/usr/bin/muse4 \
-          --executable appdir/usr/bin/muse_plugin_scan \
-          --executable appdir/usr/bin/grepmidi
+        #./linuxdeploy-x86_64.AppImage \
+        #  --appdir appdir \
+        #  --library-path "$LIB_MODULES:$LIB_PLUGINS:$LIB_SYNTHI:$LIB_CONV" \          
+        #  --executable appdir/usr/bin/muse4 \
+        #  --executable appdir/usr/bin/muse_plugin_scan \
+        #  --executable appdir/usr/bin/grepmidi
         
         # install GTK library dependencies for LV2 uis
         sudo apt-get install -y patchelf libgtk2.0-dev libglib2.0-dev librsvg2-dev 
