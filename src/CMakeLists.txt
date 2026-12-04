@@ -69,7 +69,7 @@ find_package(ECM REQUIRED NO_MODULE)
 set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH} ${CMAKE_MODULE_PATH})
 ## FIXME FIXME: For the github automatic build actions:
 ## This is not found in ECM in Ubuntu 18.04 or 20.04. Only 22.04 and later !!!
-## To avoid seriously major trouble upgrading to 22.04, use a local copy if not found. 
+## To avoid seriously major trouble upgrading to 22.04, use a local copy if not found.
 # include(CheckAtomic)
 include(CheckAtomic OPTIONAL RESULT_VARIABLE CheckAtomic_Result)
 if (CheckAtomic_Result STREQUAL "NOTFOUND")
@@ -172,9 +172,9 @@ set(CMAKE_SKIP_RULE_DEPENDENCY TRUE)
 # The MusE version number.
 SET(MusE_VERSION_MAJOR 4)
 SET(MusE_VERSION_MINOR 3)
-SET(MusE_VERSION_PATCH 0)
-SET(MusE_VERSION       "4.3.0")
-SET(MusE_VERSION_FULL  "4.3.0")
+SET(MusE_VERSION_PATCH 1)
+SET(MusE_VERSION       "4.3.1")
+SET(MusE_VERSION_FULL  "4.3.1")
 SET(MusE_INSTALL_NAME  "muse-4.3")
 SET(MusE_EXEC_NAME     "muse4")
 
@@ -413,7 +413,7 @@ endif(NOT HAVE_LADSPA_H)
 # endif (APPLE)
 
 ##
-## find sndfile 
+## find sndfile
 ##
 
 PKG_CHECK_MODULES(SNDFILE REQUIRED sndfile>=1.0.28)
@@ -952,7 +952,7 @@ if (ENABLE_DSSI)
     if( (NOT DSSI_FOUND))
         message("** WARNING: DSSI (>= 1.1.1) was enabled, but development files were not found.")
     else( (NOT DSSI_FOUND))
-    
+
         if (ENABLE_ALSA)
             if (NOT (ALSA_FOUND OR DSSI_ALSA_COMPAT_FOUND))
                     message("** WARNING: DSSI and ALSA were enabled, but ALSA development files were not found.")
@@ -968,7 +968,7 @@ if (ENABLE_DSSI)
                     message("   DSSI support will be built without OSC support.")
                     message("   HINT: Enable OSC support.")
             endif (ENABLE_OSC)
-            
+
         else (ENABLE_ALSA)
                 message("** WARNING: DSSI was enabled, but ALSA was not enabled.")
                 message("   HINT: MusE DSSI support needs ALSA enabled and full ALSA development files.")
