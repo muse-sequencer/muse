@@ -185,7 +185,7 @@ class MusE : public QMainWindow
     QAction *fileSaveAction, *fileOpenAction, *fileNewAction, *fileNewFromTemplateAction;
     QAction *fileSaveRevisionAction, *fileSaveAsAction, *fileSaveAsNewProjectAction, *fileSaveAsTemplateAction;
     QAction *fileImportMidiAction, *fileExportMidiAction, *fileExportMidiSelectedVisibleAction, *fileExportSelectedPartsAction;
-    QAction *fileImportPartAction, *fileImportWaveAction, *fileMoveWaveFiles, *quitAction;
+    QAction *fileImportPartAction, *fileImportWaveAction, *fileImportAudacityAction, *fileMoveWaveFiles, *quitAction;
     QAction *fileCloseAction;
     QAction *editSongInfoAction;
 
@@ -377,6 +377,7 @@ private slots:
     void startBugBrowser();
     void importMidi();
     void importWave();
+    void importAudacityProject();
     void importPart();
     void exportMidi(bool selectedVisibleTracksOnly = false, bool selectedPartsOnly = false, bool alignPartsToStart = false);
     void findUnusedWaveFiles();
@@ -553,7 +554,7 @@ public:
 //    QWidget* mixer2Window();
 //    QWidget* transportWindow();
 //    QWidget* bigtimeWindow();
-    bool importWaveToTrack(QString& name, unsigned tick=0, MusECore::Track* track = nullptr);
+    bool importWaveToTrack(QString& name, unsigned tick=0, MusECore::Track* track = nullptr, bool useTick = false);
     void importPartToTrack(QString& filename, unsigned tick, MusECore::Track* track);
     void showTransport(bool flag);
     bool restoreState(const QByteArray &state, int version = 0);

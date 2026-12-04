@@ -23,7 +23,18 @@
 //=========================================================
 
 #include <QClipboard>
+#include <QApplication>
+#include <QCheckBox>
+#include <QComboBox>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QFileDialog>
+#include <QFormLayout>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QLineEdit>
 #include <QMessageBox>
+#include <QProgressDialog>
 #include <QShortcut>
 #include <QWhatsThis>
 //#include <QSettings>
@@ -48,8 +59,10 @@
 #include <algorithm>
 //#include <typeinfo>
 #include <random>
+#include <limits>
 
 #include "app.h"
+#include "audacityimport.h"
 #include "master/lmaster.h"
 #include "al/dsp.h"
 #include "audio.h"
@@ -110,7 +123,6 @@
 #include <QMenu>
 #include <QToolBar>
 //#include <QToolButton>
-#include <QProgressDialog>
 #include <QTimer>
 //#include <QMdiSubWindow>
 #include <QDockWidget>
@@ -780,6 +792,7 @@ MusE::MusE() : QMainWindow()
       fileExportSelectedPartsAction = new QAction(tr("Export Selected Parts To Midi File..."), this);
 
       fileImportWaveAction = new QAction(tr("Import Audio File..."), this);
+      fileImportAudacityAction = new QAction(tr("Import Audacity Project..."), this);
       fileMoveWaveFiles = new QAction(tr("Find Unused Wave Files..."), this);
 
       quitAction = new QAction(*MusEGui::appexitSVGIcon, tr("&Quit"), this);
@@ -910,6 +923,7 @@ MusE::MusE() : QMainWindow()
       connect(fileImportPartAction, SIGNAL(triggered()), SLOT(importPart()));
 
       connect(fileImportWaveAction, SIGNAL(triggered()), SLOT(importWave()));
+      connect(fileImportAudacityAction, SIGNAL(triggered()), SLOT(importAudacityProject()));
       connect(fileMoveWaveFiles, SIGNAL(triggered()), SLOT(findUnusedWaveFiles()));
       connect(quitAction, SIGNAL(triggered()), SLOT(quitDoc()));
 
@@ -1111,6 +1125,7 @@ MusE::MusE() : QMainWindow()
       menu_file->addAction(fileExportSelectedPartsAction);
       menu_file->addSeparator();
       menu_file->addAction(fileImportWaveAction);
+      menu_file->addAction(fileImportAudacityAction);
       menu_file->addSeparator();
       menu_file->addAction(fileMoveWaveFiles);
       menu_file->addSeparator();
@@ -5670,10 +5685,212 @@ void MusE::importWave()
 }
 
 //---------------------------------------------------------
+//   importAudacityProject
+//---------------------------------------------------------
+
+void MusE::importAudacityProject()
+{
+   const QString projectFile = QFileDialog::getOpenFileName(this, tr("Import Audacity Project"),
+      MusEGlobal::lastWavePath, tr("Audacity Projects (*.aup3 *.aup4)"));
+   if (projectFile.isEmpty())
+      return;
+
+   if (!MusEGlobal::song) {
+      QMessageBox::critical(this, tr("Import Audacity Project"), tr("There is no open project."));
+      return;
+   }
+
+   if (MusEGlobal::museProject == MusEGlobal::museProjectInitPath && !saveAs())
+      return;
+
+   MusEGui::AudacityProjectSummary summary;
+   QString errorMessage;
+   if (!MusEGui::inspectAudacityProject(projectFile, MusEGlobal::sampleRate, summary, errorMessage)) {
+      QMessageBox::critical(this, tr("Import Audacity Project"), errorMessage);
+      return;
+   }
+
+   QDialog optionsDialog(this);
+   optionsDialog.setWindowTitle(tr("Import Audacity Project"));
+   QFormLayout* form = new QFormLayout(&optionsDialog);
+   QLabel* summaryLabel = new QLabel(&optionsDialog);
+   summaryLabel->setWordWrap(true);
+   QCheckBox* includeMuted = new QCheckBox(tr("Import muted tracks"), &optionsDialog);
+   QComboBox* formatBox = new QComboBox(&optionsDialog);
+   formatBox->addItem(tr("WAV — 32-bit floating point"),
+                      static_cast<int>(MusEGui::AudacityExportFormat::WavFloat32));
+   formatBox->addItem(tr("WAV — 24-bit PCM"),
+                      static_cast<int>(MusEGui::AudacityExportFormat::WavPcm24));
+   const bool flacSupported =
+      MusEGui::isAudacityExportFormatSupported(MusEGui::AudacityExportFormat::Flac24,
+                                               MusEGlobal::sampleRate, 1)
+      && MusEGui::isAudacityExportFormatSupported(MusEGui::AudacityExportFormat::Flac24,
+                                                  MusEGlobal::sampleRate, 2);
+   if (flacSupported)
+      formatBox->addItem(tr("FLAC — 24-bit"),
+                         static_cast<int>(MusEGui::AudacityExportFormat::Flac24));
+
+   QLineEdit* directoryEdit = new QLineEdit(MusEGlobal::museProject, &optionsDialog);
+   QPushButton* browseButton = new QPushButton(tr("Browse…"), &optionsDialog);
+   QHBoxLayout* directoryLayout = new QHBoxLayout;
+   directoryLayout->addWidget(directoryEdit);
+   directoryLayout->addWidget(browseButton);
+
+   auto formatBytes = [](quint64 bytes) {
+      constexpr double kibibyte = 1024.0;
+      const double value = static_cast<double>(bytes);
+      if (value >= kibibyte * kibibyte * kibibyte)
+         return QStringLiteral("%1 GiB").arg(value / (kibibyte * kibibyte * kibibyte), 0, 'f', 2);
+      if (value >= kibibyte * kibibyte)
+         return QStringLiteral("%1 MiB").arg(value / (kibibyte * kibibyte), 0, 'f', 1);
+      if (value >= kibibyte)
+         return QStringLiteral("%1 KiB").arg(value / kibibyte, 0, 'f', 1);
+      return QStringLiteral("%1 B").arg(bytes);
+   };
+   auto updateSummary = [summary, summaryLabel, includeMuted, formatBytes]() {
+      const bool addMuted = includeMuted->isChecked();
+      const int tracksToImport = summary.trackCount - (addMuted ? 0 : summary.mutedTrackCount);
+      const quint64 estimatedBytes = addMuted ? summary.uncompressedBytesWithMuted : summary.uncompressedBytes;
+      summaryLabel->setText(QObject::tr("The project contains %1 tracks; %2 will be imported. "
+                                        "Estimated uncompressed size: %3 (32-bit float at the current project sample rate).")
+                                .arg(summary.trackCount).arg(tracksToImport).arg(formatBytes(estimatedBytes)));
+   };
+   updateSummary();
+   QObject::connect(includeMuted, &QCheckBox::toggled, &optionsDialog, updateSummary);
+   QObject::connect(browseButton, &QPushButton::clicked, &optionsDialog, [&]() {
+      const QString directory = QFileDialog::getExistingDirectory(
+         &optionsDialog, tr("Choose Audio Output Folder"), directoryEdit->text());
+      if (!directory.isEmpty())
+         directoryEdit->setText(directory);
+   });
+
+   form->addRow(summaryLabel);
+   form->addRow(includeMuted);
+   form->addRow(tr("Audio format:"), formatBox);
+   if (!flacSupported) {
+      QLabel* flacNote = new QLabel(tr("FLAC export is unavailable in this build of libsndfile."),
+                                    &optionsDialog);
+      flacNote->setWordWrap(true);
+      form->addRow(flacNote);
+   }
+   form->addRow(tr("Save extracted audio to:"), directoryLayout);
+   QLabel* estimateNote = new QLabel(tr("The estimate is approximate; compressed formats may use less disk space."),
+                                     &optionsDialog);
+   estimateNote->setWordWrap(true);
+   form->addRow(estimateNote);
+   QDialogButtonBox* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel,
+                                                    &optionsDialog);
+   QObject::connect(buttons, &QDialogButtonBox::accepted, &optionsDialog, &QDialog::accept);
+   QObject::connect(buttons, &QDialogButtonBox::rejected, &optionsDialog, &QDialog::reject);
+   form->addRow(buttons);
+   if (optionsDialog.exec() != QDialog::Accepted)
+      return;
+
+   const QString mediaDirectory = directoryEdit->text().trimmed();
+   if (mediaDirectory.isEmpty()) {
+      QMessageBox::warning(this, tr("Import Audacity Project"), tr("Choose a folder for the extracted audio."));
+      return;
+   }
+   const auto format = static_cast<MusEGui::AudacityExportFormat>(formatBox->currentData().toInt());
+   const bool importMutedTracks = includeMuted->isChecked();
+   const int clipCount = summary.clipCount + (importMutedTracks ? summary.mutedClipCount : 0);
+   QProgressDialog progressDialog(tr("Extracting audio from the Audacity project…"), tr("Cancel"),
+                                  0, std::max(clipCount, 1), this);
+   progressDialog.setWindowTitle(tr("Import Audacity Project"));
+   progressDialog.setWindowModality(Qt::WindowModal);
+   progressDialog.setMinimumDuration(0);
+   progressDialog.setAutoClose(false);
+   progressDialog.setAutoReset(false);
+   if (clipCount > 0)
+      progressDialog.show();
+
+   QVector<MusEGui::AudacityImportedTrack> importedTracks;
+   const MusEGui::AudacityImportProgress reportProgress = [&](int completed, int total, const QString& label) {
+      progressDialog.setMaximum(std::max(total, 1));
+      progressDialog.setLabelText(label);
+      progressDialog.setValue(completed);
+      QApplication::processEvents();
+      return !progressDialog.wasCanceled();
+   };
+   if (!MusEGui::extractAudacityProject(projectFile, MusEGlobal::sampleRate, mediaDirectory,
+                                        importedTracks, errorMessage, importMutedTracks, format,
+                                        reportProgress)) {
+      const bool cancelled = errorMessage == tr("Audacity project import was cancelled.");
+      progressDialog.close();
+      if (cancelled) {
+         QMessageBox::information(this, tr("Import Audacity Project"),
+                                  tr("The import was cancelled. Any files created during extraction were removed."));
+      } else {
+         QMessageBox::critical(this, tr("Import Audacity Project"),
+                               tr("%1\nOutput folder: %2").arg(errorMessage, mediaDirectory));
+      }
+      return;
+   }
+   progressDialog.close();
+   qsizetype importedClipCount = 0;
+   for (const MusEGui::AudacityImportedTrack& track : importedTracks)
+      importedClipCount += track.clips.size();
+   if (importedClipCount == 0) {
+      QMessageBox::warning(this, tr("Import Audacity Project"),
+                           tr("No audio clips were extracted. Check whether the selected tracks are muted or contain audio.\n"
+                              "Output folder: %1").arg(mediaDirectory));
+      return;
+   }
+   MusEGlobal::lastWavePath = projectFile;
+
+   for (const MusEGui::AudacityImportedTrack& importedTrack : importedTracks) {
+      for (const MusEGui::AudacityImportedClip& clip : importedTrack.clips) {
+         const MusECore::SndFileR file = MusECore::sndFileGetWave(clip.fileName, true);
+         if (file.isNull() || file->samplerate() != MusEGlobal::sampleRate) {
+            for (const MusEGui::AudacityImportedTrack& track : importedTracks)
+               for (const MusEGui::AudacityImportedClip& generatedClip : track.clips)
+                  QFile::remove(generatedClip.fileName);
+            QMessageBox::critical(this, tr("Import Audacity Project"),
+                                   tr("Could not prepare an audio clip from the Audacity project."));
+            return;
+         }
+      }
+   }
+
+   QVector<MusECore::Track*> newTracks;
+   for (const MusEGui::AudacityImportedTrack& importedTrack : importedTracks) {
+      QAction action(MusEGlobal::song);
+      action.setData(MusECore::Track::WAVE);
+      MusECore::Track* track = MusEGlobal::song->addNewTrack(&action, nullptr);
+      if (!track) {
+         QMessageBox::critical(this, tr("Import Audacity Project"),
+                               tr("Failed to create a Wave track for the Audacity project."));
+         return;
+      }
+      track->setName(importedTrack.name);
+      track->setMute(importedTrack.muted);
+      newTracks.push_back(track);
+   }
+   MusEGlobal::song->update(SC_TRACK_MODIFIED);
+
+   const unsigned cursorFrame = MusEGlobal::tempomap.tick2frame(MusEGlobal::song->cpos());
+   for (qsizetype i = 0; i < importedTracks.size(); ++i) {
+      for (const MusEGui::AudacityImportedClip& clip : importedTracks[i].clips) {
+         const long double framePosition = static_cast<long double>(cursorFrame)
+            + static_cast<long double>(clip.startSeconds) * MusEGlobal::sampleRate;
+         const unsigned frame = static_cast<unsigned>(std::clamp<long double>(
+            framePosition, 0.0L, std::numeric_limits<unsigned>::max()));
+         const unsigned tick = MusEGlobal::tempomap.frame2tick(frame);
+         QString fileName = clip.fileName;
+         if (importWaveToTrack(fileName, tick, newTracks[i], true)) {
+            QMessageBox::critical(this, tr("Import Audacity Project"),
+                                  tr("Failed to import an audio clip from the Audacity project."));
+            return;
+         }
+      }
+   }
+}
+
+//---------------------------------------------------------
 //   importWaveToTrack
 //---------------------------------------------------------
 
-bool MusE::importWaveToTrack(QString& name, unsigned tick, MusECore::Track* track)
+bool MusE::importWaveToTrack(QString& name, unsigned tick, MusECore::Track* track, bool useTick)
 {
    if (!track)
       track = _arranger->curTrack();
@@ -5932,7 +6149,7 @@ bool MusE::importWaveToTrack(QString& name, unsigned tick, MusECore::Track* trac
    }
 
    MusECore::WavePart* part = new MusECore::WavePart((MusECore::WaveTrack *)track);
-   if (tick)
+   if (tick || useTick)
       part->setTick(tick);
    else
       part->setTick(MusEGlobal::song->cpos());
