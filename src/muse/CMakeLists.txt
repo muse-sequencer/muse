@@ -88,6 +88,7 @@ QT6_ADD_RESOURCES (muse_qrc_files
 
 file (GLOB core_source_files
       app.cpp
+      audacityimport.cpp
       audio.cpp
       audio_fifo.cpp
       audioprefetch.cpp
@@ -276,6 +277,7 @@ target_link_libraries(wavepreview_module
 
       
 target_link_libraries(core
+      PUBLIC
       al
       arranger
       audio_converter_plugin
@@ -322,25 +324,44 @@ target_link_libraries(core
       dl
       )
 
+target_include_directories(core PRIVATE ${SQLite3_INCLUDE_DIRS})
+target_link_libraries(core PRIVATE ${SQLite3_LIBRARIES})
+
+if(BUILD_TESTING)
+      qt_add_executable(audacityimport_tests audacityimport_tests.cpp audacityimport.cpp)
+      target_link_libraries(audacityimport_tests
+            PRIVATE
+            Qt6::Core
+            ${SNDFILE_LIBRARIES}
+            ${SAMPLERATE_LIBRARIES}
+            ${SQLite3_LIBRARIES}
+            )
+      target_include_directories(audacityimport_tests
+            PRIVATE
+            ${SQLite3_INCLUDE_DIRS}
+            )
+      add_test(NAME audacityimport_tests COMMAND audacityimport_tests)
+endif(BUILD_TESTING)
+
 if(NOT LV2_USE_PLUGIN_CACHE)
-      target_link_libraries(core plugin_cache_reader_module)
+      target_link_libraries(core PUBLIC plugin_cache_reader_module)
 endif(NOT LV2_USE_PLUGIN_CACHE)
 
 if(NOT HAVE_CXX_ATOMICS_WITHOUT_LIB OR NOT HAVE_CXX_ATOMICS64_WITHOUT_LIB)
       message("Warning: HAVE_CXX_ATOMICS_WITHOUT_LIB or HAVE_CXX_ATOMICS64_WITHOUT_LIB are false. Linking core with required libatomic.")
-      target_link_libraries(core atomic)
+      target_link_libraries(core PUBLIC atomic)
 endif(NOT HAVE_CXX_ATOMICS_WITHOUT_LIB OR NOT HAVE_CXX_ATOMICS64_WITHOUT_LIB)
       
 if(HAVE_LASH)
-      target_link_libraries(core ${LASH_LIBRARIES})
+      target_link_libraries(core PUBLIC ${LASH_LIBRARIES})
 endif(HAVE_LASH)
 
 if(OSC_SUPPORT)
-      target_link_libraries(core ${LIBLO_LIBRARIES})
+      target_link_libraries(core PUBLIC ${LIBLO_LIBRARIES})
 endif(OSC_SUPPORT)
 
 if(MIDNAM_SUPPORT)
-      target_link_libraries(core midnam_module)
+      target_link_libraries(core PUBLIC midnam_module)
 endif(MIDNAM_SUPPORT)
 
 # Certain warnings in lv2 headers are causing errors with recent gcc.
@@ -384,7 +405,7 @@ if(LV2_SUPPORT)
             target_link_libraries(lv2host_module midnam_module)
       endif(MIDNAM_SUPPORT)
       target_link_libraries(lv2host_module midi_controller_module)
-      target_link_libraries(core lv2host_module)
+      target_link_libraries(core PUBLIC lv2host_module)
 endif(LV2_SUPPORT)
 
 
