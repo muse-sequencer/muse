@@ -25,4 +25,5 @@ Documentation:
 
 These and other important documents, READMEs, and addendums are in the [src](src) directory.
 
-The official MusE Manual (work in progress) has migrated to the wiki and can be found [here](https://github.com/muse-sequencer/muse/wiki/Documentation).
+The official MusE Manual (work in progress) can be found [here](https://muse-sequencer.github.io/docs/intro.html)
+An older, non-maintained version of the manual is in the [wiki](https://github.com/muse-sequencer/muse/wiki/Documentation).
