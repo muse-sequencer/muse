@@ -51,6 +51,7 @@
 #include "xml.h"
 #include "plugin_scan.h"
 #include "lock_free_buffer.h"
+#include "vst_param_poll.h"
 
 #ifdef OSC_SUPPORT
 #include "osc.h"
@@ -773,6 +774,9 @@ class PluginI : public PluginIBase {
 
       // Holds initial controller values, parameters, sysex, custom data etc. for plugins which use them.
       PluginConfiguration _initConfig;
+
+      // For Linux VST plugins: decides which parameters to read for changes in each cycle.
+      VstParamPoller _vstParamPoller;
 
       #ifdef OSC_SUPPORT
       OscEffectIF _oscif;

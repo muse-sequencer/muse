@@ -26,9 +26,11 @@ CMAKE_MINIMUM_REQUIRED(VERSION 3.12.0)
 if (COMMAND cmake_policy)
     cmake_policy(SET CMP0003 NEW)
     cmake_policy (SET CMP0007 NEW)
-    # New behaviour is to normalize install() DESTINATION paths,
-    #  which might affect us. Don't allow for now. FIXME Fix the problem?
-    cmake_policy (SET CMP0177 OLD)
+    # As of cmake 3.31
+    if(POLICY CMP0177)
+      # New behaviour is to normalize install() DESTINATION paths
+      cmake_policy (SET CMP0177 NEW)
+    endif()
 endif(COMMAND cmake_policy)
 
 project(muse)
@@ -40,6 +42,7 @@ include(CheckIncludeFiles)
 include (CheckCSourceCompiles)
 include(cmake/Summary.cmake)
 include(CheckCXXSymbolExists)
+include(CheckSymbolExists)
 include(GNUInstallDirs)
 
 
@@ -67,7 +70,7 @@ find_package(ECM REQUIRED NO_MODULE)
 set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH} ${CMAKE_MODULE_PATH})
 ## FIXME FIXME: For the github automatic build actions:
 ## This is not found in ECM in Ubuntu 18.04 or 20.04. Only 22.04 and later !!!
-## To avoid seriously major trouble upgrading to 22.04, use a local copy if not found. 
+## To avoid seriously major trouble upgrading to 22.04, use a local copy if not found.
 # include(CheckAtomic)
 include(CheckAtomic OPTIONAL RESULT_VARIABLE CheckAtomic_Result)
 if (CheckAtomic_Result STREQUAL "NOTFOUND")
@@ -157,9 +160,9 @@ set(CMAKE_SKIP_RULE_DEPENDENCY TRUE)
 # The MusE version number.
 SET(MusE_VERSION_MAJOR 4)
 SET(MusE_VERSION_MINOR 3)
-SET(MusE_VERSION_PATCH 0)
-SET(MusE_VERSION       "4.3.0")
-SET(MusE_VERSION_FULL  "4.3.0")
+SET(MusE_VERSION_PATCH 1)
+SET(MusE_VERSION       "4.3.1")
+SET(MusE_VERSION_FULL  "4.3.1")
 SET(MusE_INSTALL_NAME  "muse-4.3")
 SET(MusE_EXEC_NAME     "muse4")
 
@@ -179,7 +182,7 @@ SET(MusE_AUDIO_CONVERTER_PLUGINS_DIR ${LIB_INSTALL_DIR}/${MusE_INSTALL_NAME}/con
 
 ## Top documentation dir
 IF(NOT DEFINED MusE_DOC_DIR)
-      SET(MusE_DOC_DIR ${SHARE_INSTALL_PREFIX}/doc/${MusE_INSTALL_NAME}/)
+      SET(MusE_DOC_DIR ${SHARE_INSTALL_PREFIX}/doc/${MusE_INSTALL_NAME})
 ENDIF(NOT DEFINED MusE_DOC_DIR)
 
 ## Data directory
@@ -381,7 +384,7 @@ endif(NOT HAVE_LADSPA_H)
 # endif (APPLE)
 
 ##
-## find sndfile 
+## find sndfile
 ##
 
 PKG_CHECK_MODULES(SNDFILE REQUIRED sndfile>=1.0.28)
@@ -419,6 +422,23 @@ check_cxx_symbol_exists(exp10l cmath HAVE_EXP10L)
 ##
 ## POSIX Timers
 ##
+
+# Monotonic timer (using timerfd_create etc.)
+# Gotta be careful here. Some might not have the full suite.
+#
+# timerfd_create, timerfd_settime, timerfd_gettime etc.
+check_symbol_exists(timerfd_create
+    "sys/timerfd.h" HAVE_TIMERFD_CREATE)
+# read, close etc.
+check_symbol_exists(read
+    "unistd.h" HAVE_READ)
+if(HAVE_TIMERFD_CREATE AND HAVE_READ)
+    set(HAVE_MONOTONIC_TIMER 1)
+    message("Monotonic timer supported")
+else()
+    set(HAVE_MONOTONIC_TIMER 0)
+    message("Monotonic timer unsupported")
+endif()
 
 ## Tested OK. TODO Detection. TODO Resolution queries.
 # set(POSIX_TIMER_SUPPORT ON)
@@ -779,17 +799,17 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Werror=format-security -Wextra -Winvali
 # set(CMAKE_CXX_FLAGS_RELEASE "-O2 -fomit-frame-pointer -ffast-math -fno-finite-math-only -Wall -Wextra -fPIC" CACHE STRING "Release CXX flags" FORCE)
 # set(CMAKE_CXX_FLAGS_RELEASE "-O2 -fomit-frame-pointer -ffast-math -fno-finite-math-only -Wall -Wextra -fPIC ${CMAKE_CXX_FLAGS_RELEASE}" CACHE STRING "Release CXX flags" FORCE)
 # Release is usually -O3. Previously we forced it to -O2. Let's leave it at -O3, but default to -O2 and see what shakes out...
-set(CMAKE_CXX_FLAGS_RELEASE "-O2 -DNDEBUG ${CMAKE_CXX_FLAGS_RELEASE} -fomit-frame-pointer -ffast-math -fno-finite-math-only")
+set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -fomit-frame-pointer -ffast-math -fno-finite-math-only")
 
 # set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "-O2 -fomit-frame-pointer -ffast-math -fno-finite-math-only -Wall -Wextra -fPIC" CACHE STRING "Release w/deb info CXX flags" FORCE)
 # set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "-O2 -fomit-frame-pointer -ffast-math -fno-finite-math-only -Wall -Wextra -fPIC ${CMAKE_CXX_FLAGS_RELWITHDEBINFO}" CACHE STRING "Release w/deb info CXX flags" FORCE)
 # Release with debug is usually -O2.
-set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "-O2 -g -DNDEBUG ${CMAKE_CXX_FLAGS_RELWITHDEBINFO} -fomit-frame-pointer -ffast-math -fno-finite-math-only")
+set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "${CMAKE_CXX_FLAGS_RELWITHDEBINFO} -fomit-frame-pointer -ffast-math -fno-finite-math-only")
 
 # set(CMAKE_CXX_FLAGS_DEBUG "-g -O0 -DQT_DEBUG -Werror -Wall -Wextra -fPIC" CACHE STRING "Debug CXX flags" FORCE)
 # set(CMAKE_CXX_FLAGS_DEBUG "-g -O0 -DQT_DEBUG -Werror -Wall -Wextra -fPIC ${CMAKE_CXX_FLAGS_DEBUG}" CACHE STRING "Debug CXX flags" FORCE)
 # Debug usually has no -O setting. Let's give it a default one.
-set(CMAKE_CXX_FLAGS_DEBUG "-O0 -g ${CMAKE_CXX_FLAGS_DEBUG} -DQT_DEBUG -Werror")
+set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -O0 -DQT_DEBUG -Werror")
 
 message("Final CMAKE_CXX_FLAGS: ${CMAKE_CXX_FLAGS}")
 message("Final CMAKE_CXX_FLAGS_RELEASE: ${CMAKE_CXX_FLAGS_RELEASE}")
@@ -903,7 +923,7 @@ if (ENABLE_DSSI)
     if( (NOT DSSI_FOUND))
         message("** WARNING: DSSI (>= 1.1.1) was enabled, but development files were not found.")
     else( (NOT DSSI_FOUND))
-    
+
         if (ENABLE_ALSA)
             if (NOT (ALSA_FOUND OR DSSI_ALSA_COMPAT_FOUND))
                     message("** WARNING: DSSI and ALSA were enabled, but ALSA development files were not found.")
@@ -919,7 +939,7 @@ if (ENABLE_DSSI)
                     message("   DSSI support will be built without OSC support.")
                     message("   HINT: Enable OSC support.")
             endif (ENABLE_OSC)
-            
+
         else (ENABLE_ALSA)
                 message("** WARNING: DSSI was enabled, but ALSA was not enabled.")
                 message("   HINT: MusE DSSI support needs ALSA enabled and full ALSA development files.")
