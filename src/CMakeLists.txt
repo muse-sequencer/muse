@@ -158,13 +158,13 @@ set(CMAKE_INCLUDE_CURRENT_DIR TRUE)
 set(CMAKE_SKIP_RULE_DEPENDENCY TRUE)
 
 # The MusE version number.
-SET(MusE_VERSION_MAJOR 4)
-SET(MusE_VERSION_MINOR 3)
-SET(MusE_VERSION_PATCH 1)
-SET(MusE_VERSION       "4.3.1")
-SET(MusE_VERSION_FULL  "4.3.1")
-SET(MusE_INSTALL_NAME  "muse-4.3")
-SET(MusE_EXEC_NAME     "muse4")
+SET(MusE_VERSION_MAJOR 5)
+SET(MusE_VERSION_MINOR 0)
+SET(MusE_VERSION_PATCH 0)
+SET(MusE_VERSION       "5.0")
+SET(MusE_VERSION_FULL  "5.0")
+SET(MusE_INSTALL_NAME  "muse-5.0")
+SET(MusE_EXEC_NAME     "muse5")
 
 SET(MusE_BIN_DIR ${CMAKE_INSTALL_FULL_BINDIR})
 
@@ -777,8 +777,8 @@ IF(EXISTS "${CMAKE_ROOT}/Modules/CPack.cmake")
   SET(CPACK_SYSTEM_NAME ${CMAKE_SYSTEM_NAME})
 
   SET(CPACK_PACKAGE_FILE_NAME "${CPACK_SOURCE_PACKAGE_FILE_NAME}-${CPACK_SYSTEM_NAME}")
-  SET(CPACK_STRIP_FILES "bin/muse;bin/grepmidi;bin/muse_plugin_scan")
-  SET(CPACK_PACKAGE_EXECUTABLES "muse" "MusE" "grepmidi" "grepmidi" "muse_plugin_scan" "muse_plugin_scan")
+  SET(CPACK_STRIP_FILES "bin/muse5;bin/grepmidi5;bin/muse5_plugin_scan")
+  SET(CPACK_PACKAGE_EXECUTABLES "muse5" "MusE" "grepmidi5" "grepmidi" "muse5_plugin_scan" "muse_plugin_scan")
   INCLUDE(CPack)
 ENDIF(EXISTS "${CMAKE_ROOT}/Modules/CPack.cmake")
 

@@ -45,10 +45,15 @@
   <url type="homepage">https://muse-sequencer.github.io/</url>
   
   <provides>
-    <binary>muse4</binary>
+    <binary>muse5</binary>
   </provides>
 
   <releases>
+    <release version="5.0.0" date="2026-12-05">
+      <description>
+        <p>Milestone Qt6 version.</p>
+      </description>
+    </release>
     <release version="4.0.0" date="2021-04-24">
       <description>
         <p>Apart from the usual bunch of bug fixes and improvements 

@@ -1600,9 +1600,9 @@ static bool pluginScan(
   QString prog;
   const QByteArray appDir = qgetenv("APPDIR");
   if (!appDir.isEmpty())
-      prog = appDir + QString(BINDIR) + QString("/muse_plugin_scan");
+      prog = appDir + QString(BINDIR) + QString("/muse5_plugin_scan");
   else
-      prog = QString(BINDIR) + QString("/muse_plugin_scan");
+      prog = QString(BINDIR) + QString("/muse5_plugin_scan");
 
   QStringList args;
   args << QString("-t") + QString::number(types) << QString("-f") + filename << QString("-o") + tmpfilename;
