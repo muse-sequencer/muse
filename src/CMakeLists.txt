@@ -778,7 +778,7 @@ IF(EXISTS "${CMAKE_ROOT}/Modules/CPack.cmake")
 
   SET(CPACK_PACKAGE_FILE_NAME "${CPACK_SOURCE_PACKAGE_FILE_NAME}-${CPACK_SYSTEM_NAME}")
   SET(CPACK_STRIP_FILES "bin/muse5;bin/grepmidi5;bin/muse5_plugin_scan")
-  SET(CPACK_PACKAGE_EXECUTABLES "muse5" "MusE" "grepmidi5" "grepmidi" "muse5_plugin_scan" "muse_plugin_scan")
+  SET(CPACK_PACKAGE_EXECUTABLES "muse5" "MusE" "grepmidi5" "grepmidi")
   INCLUDE(CPack)
 ENDIF(EXISTS "${CMAKE_ROOT}/Modules/CPack.cmake")
 
