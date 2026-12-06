@@ -2,7 +2,7 @@
     - Preparations for Qt6 release. (Tim)
       Set version. Change all Python Qt5 usages to Qt6.
       Rename all executables and man files to avoid clashes with muse4.
-      New splash image. Update documents.
+      New splash image. Update documents. Create AppImage latest.
 04.12.2026
     *** MusE 4.3.1 ***
 30.11.2026
