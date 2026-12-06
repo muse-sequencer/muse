@@ -68,11 +68,11 @@ jobs:
 
 
         # Find MusE libraries and plugins
-        export MUSEDIR=$(basename -a appdir/usr/lib/muse-*)
-        LIB_MODULES=appdir/usr/lib/$MUSEDIR/modules
-        LIB_PLUGINS=appdir/usr/lib/$MUSEDIR/plugins
-        LIB_SYNTHI=appdir/usr/lib/$MUSEDIR/synthi
-        LIB_CONV=appdir/usr/lib/$MUSEDIR/converters
+        export MUSEDIR=$(basename -a appdir/usr/lib/x86_64-linux-gnu/muse-*)
+        LIB_MODULES=appdir/usr/lib/x86_64-linux-gnu/$MUSEDIR/modules
+        LIB_PLUGINS=appdir/usr/lib/x86_64-linux-gnu/$MUSEDIR/plugins
+        LIB_SYNTHI=appdir/usr/lib/x86_64-linux-gnu/$MUSEDIR/synthi
+        LIB_CONV=appdir/usr/lib/x86_64-linux-gnu/$MUSEDIR/converters
 
         
         # install GTK library dependencies for LV2 uis
@@ -89,8 +89,8 @@ jobs:
         echo '#! /usr/bin/env bash' > appdir/AppRun
         echo 'set -e' >> appdir/AppRun
         echo 'this_dir=$(readlink -f $(dirname "$0"))' >> appdir/AppRun
-        #echo 'export LD_LIBRARY_PATH="$this_dir"/usr/lib:$LD_LIBRARY_PATH' >> appdir/AppRun
-        echo 'export LD_LIBRARY_PATH="$this_dir"/usr/lib/muse-5.0/modules:"$this_dir"/usr/lib/muse-5.0/plugins:"$this_dir"/usr/lib/muse-5.0/synthi:"$this_dir"/usr/lib/muse-5.0/converters:"$this_dir"/usr/lib:"$LD_LIBRARY_PATH"' >> appdir/AppRun
+        echo 'export LD_LIBRARY_PATH="$this_dir"/usr/lib:$LD_LIBRARY_PATH' >> appdir/AppRun
+        #echo 'export LD_LIBRARY_PATH="$this_dir"/usr/lib/muse-5.0/modules:"$this_dir"/usr/lib/muse-5.0/plugins:"$this_dir"/usr/lib/muse-5.0/synthi:"$this_dir"/usr/lib/muse-5.0/converters:"$this_dir"/usr/lib:"$LD_LIBRARY_PATH"' >> appdir/AppRun
         echo 'exec "$this_dir"/AppRun.wrapped "$@"' >> appdir/AppRun
         
         export VERSION=master #linuxdeployqt uses this for naming the file
