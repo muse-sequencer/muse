@@ -59,21 +59,12 @@ jobs:
         wget https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases/download/continuous/linuxdeploy-plugin-appimage-x86_64.AppImage
         chmod +x linuxdeploy*.AppImage linuxdeploy-plugin-gtk.sh
         
-        #export MUSEDIR=$(basename -a ${{runner.workspace}}/build/appdir/usr/lib/muse-*)      
-        #LIB_MODULES=${{runner.workspace}}/build/appdir/usr/lib/$MUSEDIR/modules
-        #LIB_PLUGINS=${{runner.workspace}}/build/appdir/usr/lib/$MUSEDIR/plugins
-        #LIB_SYNTHI=${{runner.workspace}}/build/appdir/usr/lib/$MUSEDIR/synthi
-        #LIB_CONV=${{runner.workspace}}/build/appdir/usr/lib/$MUSEDIR/converters
-        #export LD_LIBRARY_PATH=$LIB_MODULES:$LIB_PLUGINS:$LIB_SYNTHI:$LIB_CONV:$LD_LIBRARY_PATH
-
-
         # Find MusE libraries and plugins
         export MUSEDIR=$(basename -a appdir/usr/lib/x86_64-linux-gnu/muse-*)
         LIB_MODULES=appdir/usr/lib/x86_64-linux-gnu/$MUSEDIR/modules
         LIB_PLUGINS=appdir/usr/lib/x86_64-linux-gnu/$MUSEDIR/plugins
         LIB_SYNTHI=appdir/usr/lib/x86_64-linux-gnu/$MUSEDIR/synthi
         LIB_CONV=appdir/usr/lib/x86_64-linux-gnu/$MUSEDIR/converters
-
         
         # install GTK library dependencies for LV2 uis
         sudo apt-get install -y patchelf libgtk2.0-dev libglib2.0-dev librsvg2-dev 
@@ -90,10 +81,9 @@ jobs:
         echo 'set -e' >> appdir/AppRun
         echo 'this_dir=$(readlink -f $(dirname "$0"))' >> appdir/AppRun
         echo 'export LD_LIBRARY_PATH="$this_dir"/usr/lib:$LD_LIBRARY_PATH' >> appdir/AppRun
-        #echo 'export LD_LIBRARY_PATH="$this_dir"/usr/lib/muse-5.0/modules:"$this_dir"/usr/lib/muse-5.0/plugins:"$this_dir"/usr/lib/muse-5.0/synthi:"$this_dir"/usr/lib/muse-5.0/converters:"$this_dir"/usr/lib:"$LD_LIBRARY_PATH"' >> appdir/AppRun
         echo 'exec "$this_dir"/AppRun.wrapped "$@"' >> appdir/AppRun
         
-        export VERSION=master #linuxdeployqt uses this for naming the file
+        export VERSION=latest_5 #linuxdeployqt uses this for naming the file
         ./linuxdeploy-plugin-appimage-x86_64.AppImage --appdir appdir 
         
     - name: Upload AppImage      
