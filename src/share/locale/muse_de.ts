@@ -4016,6 +4016,66 @@ Adjusts responsiveness of audio controls and
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Linux VST plugins: read parameters for changes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Native plugins</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>How often to read the parameters of native Linux VST plugins</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Linux VST plugins do not always tell MusE when a
+ parameter changes, for example with the plugin&apos;s own
+ midi learn or when a program is chosen in its window.
+MusE therefore reads the plugin&apos;s parameters to keep
+ its controllers and automation up to date.
+Every cycle: read all parameters in every audio cycle.
+Reduced: read all parameters once in each period below,
+ a few in each cycle.
+Off: never read them (changes that the plugin does not
+ report are not shown in MusE).
+Reading a parameter of a bridged plugin (a Windows plugin
+ in Wine, with yabridge, LinVst etc.) is slow, so reading
+ all of them in every cycle can take much CPU time.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Every cycle</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reduced</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation type="unfinished">Aus</translation>
+    </message>
+    <message>
+        <source>Bridged plugins (Wine)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>How often to read the parameters of bridged plugins (Windows plugins in Wine, with yabridge, LinVst etc.)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reduced: read all parameters every</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>In Reduced mode, all parameters are read once in this period</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> ms</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>96</source>
         <translation>96</translation>
     </message>
@@ -17549,6 +17609,15 @@ sometimes requires write access to the file.</source>
     </message>
     <message>
         <source>MusE: Save note name list</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Out of lockable memory while loading plugin:
+  %1
+
+The plugin was skipped so MusE can keep running.
+
+Raise the memlock limit: set &apos;memlock unlimited&apos; for the audio group in /etc/security/limits.conf, then re-login.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
