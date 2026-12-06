@@ -1,0 +1,94 @@
+name: Create AppImage latest muse-5 for Qt6
+
+on: 
+  push:
+    branches:
+      - qt6_attempt_1
+
+env: 
+  BUILD_TYPE: Release
+
+jobs:
+  latest:
+    # Not ubuntu-latest: Ubuntu 26.04 has lilv 0.26.2, which crashes in lilv_plugin_get_uis()
+    # when an LV2 plugin is installed twice (fixed in lilv 0.26.4). The AppImage bundles it.
+    runs-on: ubuntu-24.04
+
+    steps:
+    - uses: actions/checkout@v4
+                  
+    - name: Install Deps
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y cmake extra-cmake-modules
+        sudo apt-get install -y libsndfile1-dev libsamplerate0-dev \
+          libjack-jackd2-dev ladspa-sdk liblo-dev dssi-dev \
+          libfluidsynth-dev libgtkmm-2.4-dev \
+          libinstpatch-dev librubberband-dev python3-dev python3-pyqt6 \
+          librtaudio-dev liblrdf0-dev
+        sudo apt-get install -y qt6-base-dev qt6-tools-dev qt6-tools-dev-tools libqt6svg6-dev
+        sudo apt-get install -y mesa-common-dev libglu1-mesa-dev
+        # libfuse2 is required to run AppImages on modern Ubuntu runners
+        sudo apt-get install -y fuse libfuse2
+        
+        sudo apt-get install -y lv2-dev libserd-dev libsord-dev libsratom-dev liblilv-dev
+
+    - name: Create Build Environment
+      run: cmake -E make_directory ${{runner.workspace}}/build
+
+    - name: Configure CMake
+      working-directory: ${{runner.workspace}}/build
+      run: |
+        REPO_PATH=$GITHUB_WORKSPACE/src     
+        cmake $REPO_PATH -DCMAKE_BUILD_TYPE=$BUILD_TYPE -DCMAKE_INSTALL_PREFIX=/usr -DMODULES_BUILD_STATIC=ON
+        
+    - name: Build
+      working-directory: ${{runner.workspace}}/build
+      run: 
+        cmake --build . --config $BUILD_TYPE -j3
+        
+    - name: Create AppImage
+      working-directory: ${{runner.workspace}}/build
+      run: |
+        make -j3 DESTDIR=appdir install ; find appdir/
+        
+        find appdir \( -name "moc_*" -or -name "*.o" -or -name "qrc_*" -or -name "Makefile*" -or -name "*.a" \) -exec rm {} \;
+        wget https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+        wget https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
+        wget -c "https://raw.githubusercontent.com/linuxdeploy/linuxdeploy-plugin-gtk/master/linuxdeploy-plugin-gtk.sh"
+        wget https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases/download/continuous/linuxdeploy-plugin-appimage-x86_64.AppImage
+        chmod +x linuxdeploy*.AppImage linuxdeploy-plugin-gtk.sh
+        
+        export MUSEDIR=$(basename -a ${{runner.workspace}}/build/appdir/usr/lib/muse-*)      
+        LIB_MODULES=${{runner.workspace}}/build/appdir/usr/lib/$MUSEDIR/modules
+        LIB_PLUGINS=${{runner.workspace}}/build/appdir/usr/lib/$MUSEDIR/plugins
+        LIB_SYNTHI=${{runner.workspace}}/build/appdir/usr/lib/$MUSEDIR/synthi
+        LIB_CONV=${{runner.workspace}}/build/appdir/usr/lib/$MUSEDIR/converters
+        export LD_LIBRARY_PATH=$LIB_MODULES:$LIB_PLUGINS:$LIB_SYNTHI:$LIB_CONV:$LD_LIBRARY_PATH
+        
+        # install GTK library dependencies for LV2 uis
+        sudo apt-get install -y patchelf libgtk2.0-dev libglib2.0-dev librsvg2-dev 
+
+        export DEPLOY_GTK_VERSION=2
+        ./linuxdeploy-x86_64.AppImage --appdir appdir --plugin=gtk
+        
+        # install QT library dependencies for MusE
+        ./linuxdeploy-x86_64.AppImage --appdir appdir --plugin=qt
+        
+        echo '#! /usr/bin/env bash' > appdir/AppRun
+        echo 'set -e' >> appdir/AppRun
+        echo 'this_dir=$(readlink -f $(dirname "$0"))' >> appdir/AppRun
+        echo 'export LD_LIBRARY_PATH="$this_dir"/usr/lib:$LD_LIBRARY_PATH' >> appdir/AppRun
+        echo 'exec "$this_dir"/AppRun.wrapped "$@"' >> appdir/AppRun
+        
+        export VERSION=master #linuxdeployqt uses this for naming the file
+        ./linuxdeploy-plugin-appimage-x86_64.AppImage --appdir appdir 
+        
+    - name: Upload AppImage      
+      uses: "marvinpinto/action-automatic-releases@latest"
+      with:
+        repo_token: "${{ secrets.GITHUB_TOKEN }}"
+        automatic_release_tag: "muse5_latest"
+        prerelease: true
+        title: "Current qt6_attempt_1 branch (AppImage)"
+        files: ${{runner.workspace}}/build/MusE*.AppImage
