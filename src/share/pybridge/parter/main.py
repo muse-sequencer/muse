@@ -22,7 +22,7 @@
 #=============================================================================
 
 import sys,time
-from PyQt5.QtWidgets import QApplication
+from PyQt6.QtWidgets import QApplication
 
 from parter import ParterMainwidget
 import sys, os
@@ -45,5 +45,5 @@ if __name__ == '__main__':
       mainw = ParterMainwidget(None, muse, partsdir)
       mainw.show()
       #muse.importPart("Track 1","/home/ddskmlg/.muse/parts/testpart2.mpt",18432)
-      sys.exit(app.exec_())
+      sys.exit(app.exec())
 

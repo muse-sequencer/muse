@@ -145,11 +145,13 @@ void Xml::token(int cc)
             i++;
             next();
             }
-      // No! Not in Qt6. Both Qt5 and Qt6 QByteArray always maintain a terminating null, but in Qt6:
-      // "Note: Any null ('\0') bytes in the byte array will be included in this string,
-      //   converted to Unicode null characters (U+0000). This behavior is different from Qt 5.x.
-      //buffer.append(char(0));
-      _s2 = buffer;     // deep copy !?
+
+
+      // // buffer.append(char(0)); // NO !
+      
+      // No trailing '\0': QByteArray->QString keeps full size(), which would embed
+      // a null char into _s2 and break strict length checks (e.g. hex-float parsing).
+      _s2 = QString::fromUtf8(buffer);
       }
 
 //---------------------------------------------------------
@@ -220,11 +222,9 @@ void Xml::stoken()
                   break;
             next();
             }
-      // No! Not in Qt6. Both Qt5 and Qt6 QByteArray always maintain a terminating null, but in Qt6:
-      // "Note: Any null ('\0') bytes in the byte array will be included in this string,
-      //   converted to Unicode null characters (U+0000). This behavior is different from Qt 5.x.
-      //buffer.append(char(0));
-      _s2 = buffer;
+      // // buffer.append(char(0));  // NO !
+      // See note in token(): do not append a trailing '\0' here.
+      _s2 = QString::fromUtf8(buffer);
       }
 
 //---------------------------------------------------------

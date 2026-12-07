@@ -161,6 +161,10 @@ enum CONF_LV2_UI_BEHAVIOR {
    CONF_LV2_UI_ASK_ALWAYS
 };
 
+// How often the parameters of Linux VST plugins are read to find changes
+//  that the plugin did not report.
+enum VstParamPollMode { VstParamPollEveryCycle = 0, VstParamPollReduced = 1, VstParamPollOff = 2 };
+
 struct GlobalConfigValues {
       QStringList pluginLadspaPathList;
       QStringList pluginDssiPathList;
@@ -456,6 +460,13 @@ struct GlobalConfigValues {
       bool audioAutomationShowBoxes;
       bool audioAutomationOptimize;
       int audioAutomationPointRadius;
+
+      // VstParamPollMode for native Linux VST plugins.
+      int vstParamPollNative;
+      // VstParamPollMode for bridged plugins (yabridge, LinVst etc.: Windows plugins in Wine).
+      int vstParamPollBridged;
+      // In VstParamPollReduced mode, all parameters are read once in this period (milliseconds).
+      int vstParamPollPeriod;
       bool pythonBridgeEnabled;
       QString pythonBridgeBindAddress;
       };
@@ -467,4 +478,3 @@ extern GlobalConfigValues config;
 } // namespace MusEGlobal
 
 #endif
-

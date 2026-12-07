@@ -42,6 +42,10 @@ target_link_libraries(muse_plugin_scan
       ${QT_LIBRARIES}
       )
 
+set_target_properties( muse_plugin_scan
+      PROPERTIES OUTPUT_NAME muse5_plugin_scan
+      )
+
 ##
 ## Install location
 ##

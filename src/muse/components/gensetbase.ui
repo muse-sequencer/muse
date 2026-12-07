@@ -1216,6 +1216,132 @@ Adjusts responsiveness of audio controls and
         </widget>
        </item>
        <item row="4" column="0">
+        <widget class="QGroupBox" name="vstParamPollGroupBox">
+         <property name="title">
+          <string>Linux VST plugins: read parameters for changes</string>
+         </property>
+         <layout class="QFormLayout" name="vstParamPollFormLayout">
+          <item row="0" column="0">
+           <widget class="QLabel" name="vstParamPollNativeLabel">
+            <property name="text">
+             <string>Native plugins</string>
+            </property>
+           </widget>
+          </item>
+          <item row="0" column="1">
+           <widget class="QComboBox" name="vstParamPollNativeComboBox">
+            <property name="toolTip">
+             <string>How often to read the parameters of native Linux VST plugins</string>
+            </property>
+            <property name="whatsThis">
+             <string>Linux VST plugins do not always tell MusE when a
+ parameter changes, for example with the plugin's own
+ midi learn or when a program is chosen in its window.
+MusE therefore reads the plugin's parameters to keep
+ its controllers and automation up to date.
+Every cycle: read all parameters in every audio cycle.
+Reduced: read all parameters once in each period below,
+ a few in each cycle.
+Off: never read them (changes that the plugin does not
+ report are not shown in MusE).
+Reading a parameter of a bridged plugin (a Windows plugin
+ in Wine, with yabridge, LinVst etc.) is slow, so reading
+ all of them in every cycle can take much CPU time.</string>
+            </property>
+            <item>
+             <property name="text">
+              <string>Every cycle</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>Reduced</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>Off</string>
+             </property>
+            </item>
+           </widget>
+          </item>
+          <item row="1" column="0">
+           <widget class="QLabel" name="vstParamPollBridgedLabel">
+            <property name="text">
+             <string>Bridged plugins (Wine)</string>
+            </property>
+           </widget>
+          </item>
+          <item row="1" column="1">
+           <widget class="QComboBox" name="vstParamPollBridgedComboBox">
+            <property name="toolTip">
+             <string>How often to read the parameters of bridged plugins (Windows plugins in Wine, with yabridge, LinVst etc.)</string>
+            </property>
+            <property name="whatsThis">
+             <string>Linux VST plugins do not always tell MusE when a
+ parameter changes, for example with the plugin's own
+ midi learn or when a program is chosen in its window.
+MusE therefore reads the plugin's parameters to keep
+ its controllers and automation up to date.
+Every cycle: read all parameters in every audio cycle.
+Reduced: read all parameters once in each period below,
+ a few in each cycle.
+Off: never read them (changes that the plugin does not
+ report are not shown in MusE).
+Reading a parameter of a bridged plugin (a Windows plugin
+ in Wine, with yabridge, LinVst etc.) is slow, so reading
+ all of them in every cycle can take much CPU time.</string>
+            </property>
+            <item>
+             <property name="text">
+              <string>Every cycle</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>Reduced</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>Off</string>
+             </property>
+            </item>
+           </widget>
+          </item>
+          <item row="2" column="0">
+           <widget class="QLabel" name="vstParamPollPeriodLabel">
+            <property name="text">
+             <string>Reduced: read all parameters every</string>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="1">
+           <widget class="QSpinBox" name="vstParamPollPeriodSpinBox">
+            <property name="toolTip">
+             <string>In Reduced mode, all parameters are read once in this period</string>
+            </property>
+            <property name="suffix">
+             <string> ms</string>
+            </property>
+            <property name="minimum">
+             <number>10</number>
+            </property>
+            <property name="maximum">
+             <number>10000</number>
+            </property>
+            <property name="singleStep">
+             <number>50</number>
+            </property>
+            <property name="value">
+             <number>250</number>
+            </property>
+           </widget>
+          </item>
+         </layout>
+        </widget>
+       </item>
+       <item row="5" column="0">
         <spacer name="verticalSpacer_12">
          <property name="orientation">
           <enum>Qt::Vertical</enum>

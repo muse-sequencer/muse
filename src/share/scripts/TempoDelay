@@ -28,7 +28,7 @@
 
 
 import sys,time
-from PyQt5.QtWidgets import QApplication, QWidget, QComboBox, QLabel, QSpinBox, QPushButton, QGridLayout
+from PyQt6.QtWidgets import QApplication, QWidget, QComboBox, QLabel, QSpinBox, QPushButton, QGridLayout
 
 class TempoDelay(QWidget):
     def __init__(self, parent=None):
@@ -110,4 +110,4 @@ class TempoDelay(QWidget):
 app = QApplication(sys.argv)
 qb = TempoDelay()
 qb.show()
-sys.exit(app.exec_())
+sys.exit(app.exec())

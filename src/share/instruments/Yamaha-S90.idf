@@ -92,70 +92,70 @@
       <Patch name="Mellow" hbank="63" lbank="0" prog="61" />
       <Patch name="Nu Shade" hbank="63" lbank="0" prog="62" />
       <Patch name="Cool Cat" hbank="63" lbank="0" prog="63" />
-      <Patch name="Flutey" hbank="63" lbank="0" prog="0" />
-      <Patch name="LeftManual" hbank="63" lbank="0" prog="1" />
-      <Patch name="DrawContrl" hbank="63" lbank="0" prog="2" />
-      <Patch name="Rocky" hbank="63" lbank="0" prog="3" />
-      <Patch name="Expensive" hbank="63" lbank="0" prog="4" />
-      <Patch name="Progressy" hbank="63" lbank="0" prog="5" />
-      <Patch name="Crunchy" hbank="63" lbank="0" prog="6" />
-      <Patch name="Early Bird" hbank="63" lbank="0" prog="7" />
-      <Patch name="Jazz Split" hbank="63" lbank="0" prog="8" />
-      <Patch name="GosplSplit" hbank="63" lbank="0" prog="9" />
-      <Patch name="Tradi" hbank="63" lbank="0" prog="10" />
-      <Patch name="Sunday" hbank="63" lbank="0" prog="11" />
-      <Patch name="BreathPipe" hbank="63" lbank="0" prog="12" />
-      <Patch name="Fluty Pipe" hbank="63" lbank="0" prog="13" />
-      <Patch name="Reedy Pipe" hbank="63" lbank="0" prog="14" />
-      <Patch name="OohPipes" hbank="63" lbank="0" prog="15" />
-      <Patch name="Flamenco" hbank="63" lbank="0" prog="16" />
-      <Patch name="Nylon Jam" hbank="63" lbank="0" prog="17" />
-      <Patch name="BriteSteel" hbank="63" lbank="0" prog="18" />
-      <Patch name="Strums" hbank="63" lbank="0" prog="19" />
-      <Patch name="Big Steel" hbank="63" lbank="0" prog="20" />
-      <Patch name="Folk Steel" hbank="63" lbank="0" prog="21" />
-      <Patch name="18 String" hbank="63" lbank="0" prog="22" />
-      <Patch name="HarpsiGtr" hbank="63" lbank="0" prog="23" />
-      <Patch name="HybridGtr" hbank="63" lbank="0" prog="24" />
-      <Patch name="JazzGTmelo" hbank="63" lbank="0" prog="25" />
-      <Patch name="Velo Jazz" hbank="63" lbank="0" prog="26" />
-      <Patch name="FM Jazz" hbank="63" lbank="0" prog="27" />
-      <Patch name="For Funk" hbank="63" lbank="0" prog="28" />
-      <Patch name="Spanky" hbank="63" lbank="0" prog="29" />
-      <Patch name="Funkiest" hbank="63" lbank="0" prog="30" />
-      <Patch name="Vin Strum" hbank="63" lbank="0" prog="31" />
-      <Patch name="1CoilChors" hbank="63" lbank="0" prog="32" />
-      <Patch name="CleanChors" hbank="63" lbank="0" prog="33" />
-      <Patch name="ChorusPlus" hbank="63" lbank="0" prog="34" />
-      <Patch name="SmoothChor" hbank="63" lbank="0" prog="35" />
-      <Patch name="TexBoogie" hbank="63" lbank="0" prog="36" />
-      <Patch name="Rockabilly" hbank="63" lbank="0" prog="37" />
-      <Patch name="65 Combo" hbank="63" lbank="0" prog="38" />
-      <Patch name="VinTremolo" hbank="63" lbank="0" prog="39" />
-      <Patch name="Crunchoid" hbank="63" lbank="0" prog="40" />
-      <Patch name="DynamicAmp" hbank="63" lbank="0" prog="41" />
-      <Patch name="Feedback" hbank="63" lbank="0" prog="42" />
-      <Patch name="VOODOOMAN" hbank="63" lbank="0" prog="43" />
-      <Patch name="BlueLead" hbank="63" lbank="0" prog="44" />
-      <Patch name="MeloRckLd" hbank="63" lbank="0" prog="45" />
-      <Patch name="MetalMute" hbank="63" lbank="0" prog="46" />
-      <Patch name="OverTheTop" hbank="63" lbank="0" prog="47" />
-      <Patch name="RoundWound" hbank="63" lbank="0" prog="48" />
-      <Patch name="FingerMan" hbank="63" lbank="0" prog="49" />
-      <Patch name="PrecRW" hbank="63" lbank="0" prog="50" />
-      <Patch name="PrecFW" hbank="63" lbank="0" prog="51" />
-      <Patch name="HybridBass" hbank="63" lbank="0" prog="52" />
-      <Patch name="Stand Up" hbank="63" lbank="0" prog="53" />
-      <Patch name="Fretless" hbank="63" lbank="0" prog="54" />
-      <Patch name="Slap&amp;Fx" hbank="63" lbank="0" prog="55" />
-      <Patch name="BriteSlap" hbank="63" lbank="0" prog="56" />
-      <Patch name="Velo Bass" hbank="63" lbank="0" prog="57" />
-      <Patch name="Bs+Cym+Vb" hbank="63" lbank="0" prog="58" />
-      <Patch name="Boogie on" hbank="63" lbank="0" prog="59" />
-      <Patch name="MiniDetune" hbank="63" lbank="0" prog="60" />
-      <Patch name="Long Spit" hbank="63" lbank="0" prog="61" />
-      <Patch name="Tack Bass" hbank="63" lbank="0" prog="62" />
-      <Patch name="Fat Octave" hbank="63" lbank="0" prog="63" />
+      <Patch name="Flutey" hbank="63" lbank="0" prog="64" />
+      <Patch name="LeftManual" hbank="63" lbank="0" prog="65" />
+      <Patch name="DrawContrl" hbank="63" lbank="0" prog="66" />
+      <Patch name="Rocky" hbank="63" lbank="0" prog="67" />
+      <Patch name="Expensive" hbank="63" lbank="0" prog="68" />
+      <Patch name="Progressy" hbank="63" lbank="0" prog="69" />
+      <Patch name="Crunchy" hbank="63" lbank="0" prog="70" />
+      <Patch name="Early Bird" hbank="63" lbank="0" prog="71" />
+      <Patch name="Jazz Split" hbank="63" lbank="0" prog="72" />
+      <Patch name="GosplSplit" hbank="63" lbank="0" prog="73" />
+      <Patch name="Tradi" hbank="63" lbank="0" prog="74" />
+      <Patch name="Sunday" hbank="63" lbank="0" prog="75" />
+      <Patch name="BreathPipe" hbank="63" lbank="0" prog="76" />
+      <Patch name="Fluty Pipe" hbank="63" lbank="0" prog="77" />
+      <Patch name="Reedy Pipe" hbank="63" lbank="0" prog="78" />
+      <Patch name="OohPipes" hbank="63" lbank="0" prog="79" />
+      <Patch name="Flamenco" hbank="63" lbank="0" prog="80" />
+      <Patch name="Nylon Jam" hbank="63" lbank="0" prog="81" />
+      <Patch name="BriteSteel" hbank="63" lbank="0" prog="82" />
+      <Patch name="Strums" hbank="63" lbank="0" prog="83" />
+      <Patch name="Big Steel" hbank="63" lbank="0" prog="84" />
+      <Patch name="Folk Steel" hbank="63" lbank="0" prog="85" />
+      <Patch name="18 String" hbank="63" lbank="0" prog="86" />
+      <Patch name="HarpsiGtr" hbank="63" lbank="0" prog="87" />
+      <Patch name="HybridGtr" hbank="63" lbank="0" prog="88" />
+      <Patch name="JazzGTmelo" hbank="63" lbank="0" prog="89" />
+      <Patch name="Velo Jazz" hbank="63" lbank="0" prog="90" />
+      <Patch name="FM Jazz" hbank="63" lbank="0" prog="91" />
+      <Patch name="For Funk" hbank="63" lbank="0" prog="92" />
+      <Patch name="Spanky" hbank="63" lbank="0" prog="93" />
+      <Patch name="Funkiest" hbank="63" lbank="0" prog="94" />
+      <Patch name="Vin Strum" hbank="63" lbank="0" prog="95" />
+      <Patch name="1CoilChors" hbank="63" lbank="0" prog="96" />
+      <Patch name="CleanChors" hbank="63" lbank="0" prog="97" />
+      <Patch name="ChorusPlus" hbank="63" lbank="0" prog="98" />
+      <Patch name="SmoothChor" hbank="63" lbank="0" prog="99" />
+      <Patch name="TexBoogie" hbank="63" lbank="0" prog="100" />
+      <Patch name="Rockabilly" hbank="63" lbank="0" prog="101" />
+      <Patch name="65 Combo" hbank="63" lbank="0" prog="102" />
+      <Patch name="VinTremolo" hbank="63" lbank="0" prog="103" />
+      <Patch name="Crunchoid" hbank="63" lbank="0" prog="104" />
+      <Patch name="DynamicAmp" hbank="63" lbank="0" prog="105" />
+      <Patch name="Feedback" hbank="63" lbank="0" prog="106" />
+      <Patch name="VOODOOMAN" hbank="63" lbank="0" prog="107" />
+      <Patch name="BlueLead" hbank="63" lbank="0" prog="108" />
+      <Patch name="MeloRckLd" hbank="63" lbank="0" prog="109" />
+      <Patch name="MetalMute" hbank="63" lbank="0" prog="110" />
+      <Patch name="OverTheTop" hbank="63" lbank="0" prog="111" />
+      <Patch name="RoundWound" hbank="63" lbank="0" prog="112" />
+      <Patch name="FingerMan" hbank="63" lbank="0" prog="113" />
+      <Patch name="PrecRW" hbank="63" lbank="0" prog="114" />
+      <Patch name="PrecFW" hbank="63" lbank="0" prog="115" />
+      <Patch name="HybridBass" hbank="63" lbank="0" prog="116" />
+      <Patch name="Stand Up" hbank="63" lbank="0" prog="117" />
+      <Patch name="Fretless" hbank="63" lbank="0" prog="118" />
+      <Patch name="Slap&amp;Fx" hbank="63" lbank="0" prog="119" />
+      <Patch name="BriteSlap" hbank="63" lbank="0" prog="120" />
+      <Patch name="Velo Bass" hbank="63" lbank="0" prog="121" />
+      <Patch name="Bs+Cym+Vb" hbank="63" lbank="0" prog="122" />
+      <Patch name="Boogie on" hbank="63" lbank="0" prog="123" />
+      <Patch name="MiniDetune" hbank="63" lbank="0" prog="124" />
+      <Patch name="Long Spit" hbank="63" lbank="0" prog="125" />
+      <Patch name="Tack Bass" hbank="63" lbank="0" prog="126" />
+      <Patch name="Fat Octave" hbank="63" lbank="0" prog="127" />
     </PatchGroup>
     <PatchGroup name="PRE2">
       <Patch name="Violin" hbank="63" lbank="1" prog="0" />

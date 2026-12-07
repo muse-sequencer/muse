@@ -434,6 +434,9 @@ GlobalConfigValues config = {
       true,                         // audioAutomationShowBoxes
       true,                         // audioAutomationOptimize
       2,                            // audioAutomationPointRadius
+      VstParamPollEveryCycle,       // vstParamPollNative
+      VstParamPollReduced,          // vstParamPollBridged
+      250,                         // vstParamPollPeriod (ms)// audioAutomationPointRadius
       false,                        // pythonBridgeEnabled
       QString("127.0.0.1")          // pythonBridgeBindAddress
 };

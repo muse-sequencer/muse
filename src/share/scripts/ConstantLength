@@ -24,7 +24,7 @@
 #=============================================================================
 
 import sys,time
-from PyQt5.QtWidgets import QApplication, QWidget, QLineEdit, QPushButton, QGridLayout, QLabel, QComboBox
+from PyQt6.QtWidgets import QApplication, QWidget, QLineEdit, QPushButton, QGridLayout, QLabel, QComboBox
 
 class ScriptClass(QWidget):
     def __init__(self, parent=None):
@@ -96,4 +96,4 @@ class ScriptClass(QWidget):
 app = QApplication(sys.argv)
 qb = ScriptClass()
 qb.show()
-sys.exit(app.exec_())
+sys.exit(app.exec())

@@ -28,7 +28,7 @@
 
 
 import sys,time
-from PyQt5.QtWidgets import QApplication, QWidget, QLabel, QComboBox, QPushButton, QGridLayout
+from PyQt6.QtWidgets import QApplication, QWidget, QLabel, QComboBox, QPushButton, QGridLayout
 
 class RemoveShortEvents(QWidget):
     def __init__(self, parent=None):
@@ -101,4 +101,4 @@ class RemoveShortEvents(QWidget):
 app = QApplication(sys.argv)
 qb = RemoveShortEvents()
 qb.show()
-sys.exit(app.exec_())
+sys.exit(app.exec())
