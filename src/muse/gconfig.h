@@ -467,6 +467,8 @@ struct GlobalConfigValues {
       int vstParamPollBridged;
       // In VstParamPollReduced mode, all parameters are read once in this period (milliseconds).
       int vstParamPollPeriod;
+      bool pythonBridgeEnabled;
+      QString pythonBridgeBindAddress;
       };
 
 
@@ -476,4 +478,3 @@ extern GlobalConfigValues config;
 } // namespace MusEGlobal
 
 #endif
-
