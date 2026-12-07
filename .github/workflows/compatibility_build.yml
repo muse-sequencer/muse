@@ -6,10 +6,14 @@ on:
       - master
 env: 
   BUILD_TYPE: Release
-
+  CFLAGS: "-march=x86-64 -mtune=generic"
+  CXXFLAGS: "-march=x86-64 -mtune=generic"
+  
 jobs:
   compat:
-    runs-on: ubuntu-latest
+    # Not ubuntu-latest: Ubuntu 26.04 has lilv 0.26.2, which crashes in lilv_plugin_get_uis()
+    # when an LV2 plugin is installed twice (fixed in lilv 0.26.4). The AppImage bundles it.
+    runs-on: ubuntu-24.04
 
     steps:
     - uses: actions/checkout@v4
@@ -43,9 +47,72 @@ jobs:
       working-directory: ${{runner.workspace}}/build
       run: |
         REPO_PATH=$GITHUB_WORKSPACE/src  
-        cmake $REPO_PATH -DCMAKE_BUILD_TYPE=$BUILD_TYPE -DCMAKE_SHARED_LINKER_FLAGS=-Wl,--no-undefined -DMODULES_BUILD_STATIC=ON
+        cmake $REPO_PATH -DCMAKE_BUILD_TYPE=$BUILD_TYPE -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_SHARED_LINKER_FLAGS=-Wl,--no-undefined -DMODULES_BUILD_STATIC=ON
         
     - name: Build
       working-directory: ${{runner.workspace}}/build
       run: 
         cmake --build . --config $BUILD_TYPE -j3
+
+    - name: Create AppImage
+      working-directory: ${{runner.workspace}}/build
+      run: |
+        make -j3 DESTDIR=appdir install ; find appdir/
+
+        find appdir \( -name "moc_*" -or -name "*.o" -or -name "qrc_*" -or -name "Makefile*" -or -name "*.a" \) -exec rm {} \;
+        wget https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+        wget https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
+        wget -c "https://raw.githubusercontent.com/linuxdeploy/linuxdeploy-plugin-gtk/master/linuxdeploy-plugin-gtk.sh"
+        wget https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases/download/continuous/linuxdeploy-plugin-appimage-x86_64.AppImage
+        chmod +x linuxdeploy*.AppImage linuxdeploy-plugin-gtk.sh
+        
+        # Find MusE libraries and plugins
+        export MUSEDIR=$(basename -a appdir/usr/lib/muse-*)
+        LIB_MODULES=appdir/usr/lib/$MUSEDIR/modules
+        LIB_PLUGINS=appdir/usr/lib/$MUSEDIR/plugins
+        LIB_SYNTHI=appdir/usr/lib/$MUSEDIR/synthi
+        LIB_CONV=appdir/usr/lib/$MUSEDIR/converters
+
+        # Deploy executable dependencies FIRST
+        #./linuxdeploy-x86_64.AppImage \
+        #  --appdir appdir \
+        #  --library-path "$LIB_MODULES:$LIB_PLUGINS:$LIB_SYNTHI:$LIB_CONV" \          
+        #  --executable appdir/usr/bin/muse4 \
+        #  --executable appdir/usr/bin/muse_plugin_scan \
+        #  --executable appdir/usr/bin/grepmidi
+        
+        # install GTK library dependencies for LV2 uis
+        sudo apt-get install -y patchelf libgtk2.0-dev libglib2.0-dev librsvg2-dev 
+
+
+
+        export LD_LIBRARY_PATH="$LIB_MODULES:$LIB_PLUGINS:$LIB_SYNTHI:$LIB_CONV:$LD_LIBRARY_PATH"
+
+        echo "=== Checking MusE module resolution ==="
+        ldd appdir/usr/bin/muse_plugin_scan
+
+
+        export DEPLOY_GTK_VERSION=2
+        ./linuxdeploy-x86_64.AppImage --appdir appdir --plugin=gtk
+        
+        # install QT library dependencies for MusE
+        ./linuxdeploy-x86_64.AppImage --appdir appdir --plugin=qt
+        
+        echo '#! /usr/bin/env bash' > appdir/AppRun
+        echo 'set -e' >> appdir/AppRun
+        echo 'this_dir=$(readlink -f $(dirname "$0"))' >> appdir/AppRun
+        # echo 'export LD_LIBRARY_PATH="$this_dir"/usr/lib:$LD_LIBRARY_PATH' >> appdir/AppRun
+        echo 'export LD_LIBRARY_PATH="$this_dir"/usr/lib/muse-4.3/modules:"$this_dir"/usr/lib/muse-4.3/plugins:"$this_dir"/usr/lib/muse-4.3/synthi:"$this_dir"/usr/lib/muse-4.3/converters:"$this_dir"/usr/lib:"$LD_LIBRARY_PATH"' >> appdir/AppRun
+        echo 'exec "$this_dir"/AppRun.wrapped "$@"' >> appdir/AppRun
+        
+        export VERSION=compatibility #linuxdeployqt uses this for naming the file
+        ./linuxdeploy-plugin-appimage-x86_64.AppImage --appdir appdir 
+        
+    - name: Upload AppImage      
+      uses: "marvinpinto/action-automatic-releases@latest"
+      with:
+        repo_token: "${{ secrets.GITHUB_TOKEN }}"
+        automatic_release_tag: "compatibility"
+        prerelease: true
+        title: "Current master, compatible with older HW/distros (AppImage)"
+        files: ${{runner.workspace}}/build/MusE*.AppImage

@@ -28,7 +28,7 @@
 
 
 import sys,time
-from PyQt5.QtWidgets import QApplication, QWidget, QLineEdit, QPushButton, QGridLayout, QLabel
+from PyQt6.QtWidgets import QApplication, QWidget, QLineEdit, QPushButton, QGridLayout, QLabel
 
 import random
 
@@ -125,4 +125,4 @@ class Humanize(QWidget):
 app = QApplication(sys.argv)
 qb = Humanize()
 qb.show()
-sys.exit(app.exec_())
+sys.exit(app.exec())

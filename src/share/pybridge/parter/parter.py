@@ -22,9 +22,9 @@
 #=============================================================================
 
 import sys,time,os
-from PyQt5.QtWidgets import QWidget, QFileDialog, QListView, QTreeView, QDirModel, QApplication
-from PyQt5.QtWidgets import QButtonGroup, QPushButton, QLabel, QGridLayout
-from PyQt5.QtCore import QFileInfo
+from PyQt6.QtWidgets import QWidget, QFileDialog, QListView, QTreeView, QDirModel, QApplication
+from PyQt6.QtWidgets import QButtonGroup, QPushButton, QLabel, QGridLayout
+from PyQt6.QtCore import QFileInfo
 
 class ParterMainwidget(QWidget):
       def __init__(self, parent=None, muse=None, partsdir=None):
@@ -126,6 +126,6 @@ if __name__ == '__main__':
       app = QApplication(sys.argv)
       mainw = ParterMainwidget()
       mainw.show()
-      sys.exit(app.exec_())
+      sys.exit(app.exec())
 
 
