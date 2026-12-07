@@ -49,9 +49,13 @@ target_link_libraries(grepmidi
       file_module
       )
 
+set_target_properties( grepmidi
+      PROPERTIES OUTPUT_NAME "grepmidi5"
+      )
+
 ##
 ## Install location
 ##
-install(TARGETS grepmidi 
+install(TARGETS grepmidi
       DESTINATION ${CMAKE_INSTALL_PREFIX}/bin
       )

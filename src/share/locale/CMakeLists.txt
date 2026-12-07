@@ -89,7 +89,7 @@ else()
 
     # SINCE Qt 6.2 (Deprecated)
     # 1. Handle lupdate (The code scanner)
-    qt_add_lupdate(
+    qt_add_lupdate(muse
         TS_FILES ${TRANSLATIONS_FILES}
         # Git conflict prevention flags.
         OPTIONS "-locations" "none" "-no-sort"
@@ -100,7 +100,7 @@ else()
 
     # 2. Handle lrelease (The binary compiler)
     # This processes the files and directly populates your output variable without timing bugs
-    qt_add_lrelease(
+    qt_add_lrelease(muse
         TS_FILES ${TRANSLATIONS_FILES}
         QM_FILES_OUTPUT_VARIABLE QM_FILES
     )

@@ -26,7 +26,7 @@
 #=============================================================================
 
 import sys,time
-from PyQt5.QtWidgets import QApplication, QWidget, QLineEdit, QPushButton, QCheckBox, QGridLayout, QLabel
+from PyQt6.QtWidgets import QApplication, QWidget, QLineEdit, QPushButton, QCheckBox, QGridLayout, QLabel
 
 
 class SpeedChange(QWidget):
@@ -95,6 +95,6 @@ class SpeedChange(QWidget):
 app = QApplication(sys.argv)
 qb = SpeedChange()
 qb.show()
-sys.exit(app.exec_())
+sys.exit(app.exec())
 
 

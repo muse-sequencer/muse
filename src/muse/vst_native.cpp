@@ -27,6 +27,9 @@
 
 #include <QDir>
 #include <QMenu>
+#include <QApplication>
+#include <QMessageBox>
+#include <QFileInfo>
 
 #include <stdlib.h>
 #include <assert.h>
@@ -94,6 +97,8 @@
 #endif
 
 namespace MusECore {
+
+static void showPluginAllocError(const QString &pluginName); // forward decl.
 
 extern JackAudioDevice* jackAudio;
 
@@ -465,6 +470,34 @@ VstNativeSynth::VstNativeSynth(const MusEPlugin::PluginScanInfoStruct& info)
   _vst_version = info._apiVersionMajor;
   _flags = info._vstPluginFlags;
   _usesTransportSource = info._vstPluginFlags & MusEPlugin::canReceiveVstTimeInfo;
+  _isBridged = false;
+}
+
+//---------------------------------------------------------
+//   detectBridge
+//   Whether the library is a bridge which runs a Windows plugin in Wine
+//    (yabridge, LinVst, airwave etc.), where every call to the plugin is
+//    a round trip to another process.
+//   Called when the library has just been loaded.
+//---------------------------------------------------------
+
+void VstNativeSynth::detectBridge()
+{
+  // yabridge (4.0 and later) exports this from its chainloader library.
+  _isBridged = _qlib.resolve("yabridge_version") != nullptr;
+
+  // The bridges put the Linux library next to the Windows dll of the same name.
+  if(!_isBridged)
+  {
+    const QString base = absolutePath() + QLatin1Char('/') + completeBaseName();
+    _isBridged = QFileInfo::exists(base + QStringLiteral(".dll")) ||
+                 QFileInfo::exists(base + QStringLiteral(".DLL")) ||
+                 QFileInfo::exists(base + QStringLiteral(".Dll"));
+  }
+
+  if(MusEGlobal::debugMsg)
+    fprintf(stderr, "VstNativeSynth: %s is %s\n", _qlib.fileName().toLocal8Bit().constData(),
+            _isBridged ? "a bridged (Wine) plugin" : "a native plugin");
 }
 
 //---------------------------------------------------------
@@ -484,6 +517,7 @@ bool VstNativeSynth::reference()
         _qlib.fileName().toLocal8Bit().constData(), _qlib.errorString().toLocal8Bit().constData());
       return false;
     }
+    detectBridge();
   }
 
   ++_references;
@@ -617,17 +651,33 @@ bool VstNativeSynth::openPlugin(AEffect* plugin)
 //   createSIF
 //---------------------------------------------------------
 
+
 SynthIF* VstNativeSynth::createSIF(SynthI* s)
       {
-      VstNativeSynthIF* sif = new VstNativeSynthIF(s);
-      if(!sif->init(this))
+      VstNativeSynthIF* sif = nullptr;
+      try
       {
+          sif = new VstNativeSynthIF(s);
+          if(!sif->init(this))
+          {
+              delete sif;
+              sif = nullptr;
+          }
+      }
+      catch(const std::bad_alloc &e)
+      {
+          // Out of (lockable) memory: skip this synth instead of aborting MusE.
+          // SynthI::initInstance() tolerates a nullptr SIF (track still loads).
+          fprintf(stderr, "VstNativeSynth::createSIF: out of memory - "
+                          "skipping synth. Check memlock/'ulimit -l'. (%s)\n", e.what());
+          showPluginAllocError(name());
           delete sif;
           sif = nullptr;
       }
 
       return sif;
       }
+
 
 //---------------------------------------------------------
 //   VstNativeSynthIF
@@ -2818,7 +2868,11 @@ bool VstNativeSynthIF::getData(MidiPort* /*mp*/, unsigned pos, int ports, unsign
   //  preventing anything else from activating this code, such as a plugin's own midi-to-control mapping which
   //  as mentioned does not inform us in any other way.
   // So, we CANNOT disable controller streams here.
-  for(unsigned long k = 0; k < in_ctrls; ++k)
+  //
+  // Reading all parameters in every cycle can be very expensive, especially with bridged
+  //  plugins (Windows plugins in Wine), so the poller reads only those that the configured
+  //  mode asks for in this cycle.
+  _paramPoller.poll(in_ctrls, nframes, _synth->isBridged(), [&](unsigned long k)
   {
     const float curval = getParameter(k);
     // Has the plugin's parameter changed, compared to our cached value?
@@ -2863,7 +2917,7 @@ bool VstNativeSynthIF::getData(MidiPort* /*mp*/, unsigned pos, int ports, unsign
       // No! We cannot disable controllers here.
       //enableController(k, false);
     }
-  }
+  });
 
   // TODO: Should we implement emulated bypass for plugins without a bypass feature?
   //       That could be very difficult. How to determine any relationships between
@@ -3492,25 +3546,66 @@ VstNativePluginWrapper::~VstNativePluginWrapper()
    delete [] _fakePds;
 }
 
+
+//---------------------------------------------------------
+//   showPluginAllocError
+//    Inform the user via GUI popup that a plugin was skipped due to
+//    memory/memlock exhaustion. Safe to call from any thread: the
+//    message box is marshalled to the GUI thread and never blocks the caller.
+//---------------------------------------------------------
+
+static void showPluginAllocError(const QString &pluginName)
+{
+   if(!MusEGlobal::muse)   // GUI not up yet? -> silent (only pointer compare, no full type needed)
+      return;
+   const QString msg = QObject::tr(
+      "Out of lockable memory while loading plugin:\n  %1\n\n"
+      "The plugin was skipped so MusE can keep running.\n\n"
+      "Raise the memlock limit: set 'memlock unlimited' for the audio group "
+      "in /etc/security/limits.conf, then re-login.").arg(pluginName);
+   // Marshal to GUI thread via qApp (QApplication lives in the main thread).
+   // Avoids needing the full MusEGui::MusE type here.
+   QMetaObject::invokeMethod(qApp, [msg]() {
+         QMessageBox::critical(QApplication::activeWindow(), QString("MusE"), msg);
+      }, Qt::QueuedConnection);
+}
+
+
 LADSPA_Handle VstNativePluginWrapper::instantiate(PluginI *pluginI)
 {
-  VstNativePluginWrapper_State *state = new VstNativePluginWrapper_State;
-  if(!state)
+  VstNativePluginWrapper_State *state = nullptr;
+  try
   {
-    abort();
+    state = new VstNativePluginWrapper_State;
+    state->plugin = _synth->instantiate(&state->userData);
   }
-  state->plugin = _synth->instantiate(&state->userData);
+  catch(const std::bad_alloc &e)
+  {
+    // Was: abort(). Inform the user and skip the plugin instead of killing MusE.
+    fprintf(stderr, "VstNativePluginWrapper::instantiate: out of memory - "
+                    "skipping plugin. Check memlock/'ulimit -l'. (%s)\n", e.what());
+    showPluginAllocError(name());
+    delete state;
+    return 0;
+  }
   if(!state->plugin)
   {
     delete state;
     return 0;
   }
-
+  
   if(!_synth->openPlugin(state->plugin))
   {
     delete state;
     return 0;
   }
+
+  // Tell the plugin the sample rate and block size right away. The state of a plugin from a song file is sent to it
+  //  (effSetChunk) when the song is loaded, which is before the plugin is activated (see activate()) because that
+  //  is done lazily when the plugin is first processed. Some plugins, for example the LSP ones, divide by these values
+  //  in effSetChunk and crash with a division by zero if they have not been given them yet.
+  dispatch(state, effSetSampleRate, 0, 0, nullptr, MusEGlobal::sampleRate);
+  dispatch(state, effSetBlockSize, 0, MusEGlobal::segmentSize, nullptr, 0.0f);
 
   state->pluginI = pluginI;
   state->pluginWrapper = this;
