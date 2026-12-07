@@ -35,7 +35,8 @@ extern bool sndFileCheckCopyOnWrite(const SndFileR sndFile);
 extern void sndFileApplyUndoFile(const Event& original, const QString* tmpfile, unsigned startframe, unsigned endframe);
 // If audioConverterSettings and stretchList are given, they are assigned.
 extern SndFileR sndFileGetWave(const QString& name, bool readOnlyFlag, bool openFlag = true, bool showErrorBox = true, 
-                 const AudioConverterSettingsGroup* audioConverterSettings = nullptr, const StretchList* stretchList = nullptr);
+                 const AudioConverterSettingsGroup* audioConverterSettings = nullptr, const StretchList* stretchList = nullptr,
+                 bool showProgress = true, const WaveCacheProgress& cacheProgress = {});
 
 }
 

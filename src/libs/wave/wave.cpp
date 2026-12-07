@@ -310,7 +310,8 @@ bool SndFile::setOffline(
 //   openRead
 //---------------------------------------------------------
 
-bool SndFile::openRead(bool createCache, bool showProgress)
+bool SndFile::openRead(bool createCache, bool showProgress,
+                       const WaveCacheProgress& progressCallback)
       {
       if (openFlag) {
             DEBUG_WAVE(stderr, "SndFile:: already open\n");
@@ -377,7 +378,10 @@ bool SndFile::openRead(bool createCache, bool showProgress)
 
       if (finfo && createCache) {
         QString cacheName = finfo->absolutePath() + QString("/") + finfo->completeBaseName() + QString(".wca");
-        readCache(cacheName, showProgress);
+        if (!readCache(cacheName, showProgress, progressCallback)) {
+          close();
+          return true;
+        }
       }
       return false;
       }
@@ -600,12 +604,13 @@ void SndFile::update(bool showProgress)
 //  create cache
 //---------------------------------------------------
 
-void SndFile::createCache(const QString& path, bool showProgress, bool bWrite, sf_count_t cstart)
+bool SndFile::createCache(const QString& path, bool showProgress, bool bWrite, sf_count_t cstart,
+                          const WaveCacheProgress& progressCallback)
 {
    if(!finfo || cstart >= csize)
-      return;
+      return true;
    QProgressDialog* progress = nullptr;
-   if (showProgress) {
+   if (showProgress && !progressCallback) {
       QString label(QWidget::tr("Create peakfile for "));
       label += basename();
       progress = new QProgressDialog(label,
@@ -623,8 +628,16 @@ void SndFile::createCache(const QString& path, bool showProgress, bool bWrite, s
 
    if(!interval)
       interval = 1;
+   const sf_count_t cacheSize = csize - cstart;
+   const sf_count_t callbackInterval = std::max<sf_count_t>(cacheSize / 100, 1);
+   if (progressCallback && !progressCallback(0, cacheSize)) {
+      delete progress;
+      delete[] cache;
+      cache = nullptr;
+      return false;
+   }
    for (int i = cstart; i < csize; i++) {
-      if (showProgress && ((i % interval) == 0))
+      if (progress && ((i % interval) == 0))
          progress->setValue(i);
       seek(i * cacheMag, 0);
       read(srcChannels, fp, cacheMag);
@@ -646,30 +659,39 @@ void SndFile::createCache(const QString& path, bool showProgress, bool bWrite, s
             rmsValue = 255;
          cache[ch][i].rms = rmsValue;
       }
+      if (progressCallback && ((i - cstart + 1) % callbackInterval == 0 || i + 1 == csize)
+          && !progressCallback(i - cstart + 1, cacheSize)) {
+         delete progress;
+         delete[] cache;
+         cache = nullptr;
+         return false;
+      }
    }
-   if (showProgress)
+   if (progress)
       progress->setValue(csize);
    if(bWrite)
       writeCache(path);
-   if (showProgress)
+   if (progress)
       delete progress;
 
+   return true;
 }
 
 //---------------------------------------------------------
 //   readCache
 //---------------------------------------------------------
 
-void SndFile::readCache(const QString& path, bool showProgress)
+bool SndFile::readCache(const QString& path, bool showProgress,
+                        const WaveCacheProgress& progressCallback)
 {
    if(!finfo)
-     return;
+     return true;
 
    if (cache) {
       delete[] cache;
    }
    if (samples() == 0)
-      return;
+      return true;
 
    const int srcChannels = channels();
    
@@ -685,11 +707,11 @@ void SndFile::readCache(const QString& path, bool showProgress)
       for (int ch = 0; ch < srcChannels; ++ch)
          fread(&cache[ch] [0], csize * sizeof(SampleV), 1, cfile);
       fclose(cfile);
-      return;
+      return true;
    }
 
 
-   createCache(path, showProgress, true);
+   return createCache(path, showProgress, true, 0, progressCallback);
 }
 
 //---------------------------------------------------------
@@ -1813,7 +1835,8 @@ AudioConverterPluginI* SndFileR::setupAudioConverter(
 { return sf ? sf->setupAudioConverter(
     settings, defaultSettings, isLocalSettings, mode, doResample, doStretch) : nullptr; }
 
-bool SndFileR::openRead(bool createCache) { return sf ? sf->openRead(createCache) : true;  }
+bool SndFileR::openRead(bool createCache, bool showProgress, const WaveCacheProgress& progressCallback)
+{ return sf ? sf->openRead(createCache, showProgress, progressCallback) : true; }
 bool SndFileR::openWrite()        { return sf ? sf->openWrite() : true; }
 void SndFileR::close()            { if(sf) sf->close();     }
 void SndFileR::remove()           { if(sf) sf->remove();    }
