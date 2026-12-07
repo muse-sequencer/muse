@@ -226,7 +226,8 @@ void sndFileApplyUndoFile(const Event& original, const QString* tmpfile, unsigne
 //---------------------------------------------------------
 
 SndFileR sndFileGetWave(const QString& inName, bool readOnlyFlag, bool openFlag, bool showErrorBox, 
-                 const AudioConverterSettingsGroup* audioConverterSettings, const StretchList* stretchList)
+                 const AudioConverterSettingsGroup* audioConverterSettings, const StretchList* stretchList,
+                 bool showProgress, const WaveCacheProgress& cacheProgress)
       {
       QString name = inName;
 
@@ -261,7 +262,7 @@ SndFileR sndFileGetWave(const QString& inName, bool readOnlyFlag, bool openFlag,
       {
         bool error;
         if (readOnlyFlag)
-              error = f->openRead();
+              error = f->openRead(true, showProgress, cacheProgress);
         else {
               error = f->openWrite();
               // if peak cache is older than wave file we reacquire the cache

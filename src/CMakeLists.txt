@@ -34,6 +34,7 @@ if (COMMAND cmake_policy)
 endif(COMMAND cmake_policy)
 
 project(muse)
+include(CTest)
 
 include(FindPkgConfig)
 include(CheckIncludeFile)
@@ -325,6 +326,7 @@ endif (APPLE)
 
 set(CMAKE_THREAD_PREFER_PTHREAD On)
 find_package(Threads REQUIRED)
+find_package(SQLite3 REQUIRED)
 
 
 ##
