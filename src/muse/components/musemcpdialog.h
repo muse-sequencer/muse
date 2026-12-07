@@ -49,6 +49,7 @@ private:
   void installRequirements();
   void startProcess(ProcessPurpose purpose);
   void updatePreview();
+  void setConnectionStatus(const QString& message);
   void updateProfileDescription();
   void openDocumentation();
   void finishProcess(int exitCode);

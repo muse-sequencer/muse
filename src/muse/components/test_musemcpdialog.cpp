@@ -6,13 +6,18 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPlainTextEdit>
 #include <QProcess>
 #include <QPushButton>
+#include <QScrollArea>
+#include <QScrollBar>
+#include <QScreen>
 #include <QTemporaryDir>
 #include <QTimer>
 #include <QtTest/QtTest>
@@ -25,12 +30,14 @@ private slots:
   void clientConfigurationUsesProjectEditProfileByDefault();
   void projectEditProfileWarnsAboutHostFileAccess();
   void defaultInterpreterPrefersMcpVirtualEnvironment();
+  void connectionStatusIsHiddenUntilThereIsAMessage();
   void clientConfigurationReflectsSelectedProfileAndAddress();
   void startupSettingCanBeChanged();
   void startupSettingIsDisabledWithoutPythonBridgeSupport();
   void bindAddressPolicyAllowsOnlyLoopbackOrPrivateIpv4();
   void processChecksUsePurposeSpecificTimeouts();
   void dependencyInstallationUsesSelectedPythonAndRequirementsFile();
+  void dialogStartsAt650AndPreviewFillsAvailableSpace();
 };
 
 void MuseMcpDialogTests::clientConfigurationUsesProjectEditProfileByDefault()
@@ -69,6 +76,22 @@ void MuseMcpDialogTests::defaultInterpreterPrefersMcpVirtualEnvironment()
     QCOMPARE(dialog.pythonExecutable(), QFileInfo(mcpPython).absoluteFilePath());
   else
     QVERIFY(!dialog.pythonExecutable().isEmpty());
+}
+
+void MuseMcpDialogTests::connectionStatusIsHiddenUntilThereIsAMessage()
+{
+  MusEGui::MuseMcpDialog dialog("/opt/muse/musemcp.py", "/opt/muse/README.mcp.md",
+                                true, false, "127.0.0.1", "");
+  auto* connectionStatus = dialog.findChild<QLabel*>("mcpConnectionStatus");
+  auto* copyConfiguration = dialog.findChild<QPushButton*>("mcpCopyConfiguration");
+  QVERIFY(connectionStatus);
+  QVERIFY(copyConfiguration);
+  QVERIFY(connectionStatus->isHidden());
+
+  copyConfiguration->click();
+
+  QVERIFY(!connectionStatus->isHidden());
+  QVERIFY(connectionStatus->text().contains("copied to the clipboard"));
 }
 
 void MuseMcpDialogTests::clientConfigurationReflectsSelectedProfileAndAddress()
@@ -190,6 +213,42 @@ void MuseMcpDialogTests::dependencyInstallationUsesSelectedPythonAndRequirements
   QCOMPARE(process->arguments(), QStringList({"-m", "pip", "install", "-r", requirementsFile}));
   QCOMPARE(timeout->interval(), MusEGui::MuseMcpDialog::InstallationTimeoutMs);
   QTRY_VERIFY(!timeout->isActive());
+}
+
+void MuseMcpDialogTests::dialogStartsAt650AndPreviewFillsAvailableSpace()
+{
+  MusEGui::MuseMcpDialog dialog("/opt/muse/musemcp.py", "/opt/muse/README.mcp.md",
+                                true, false, "127.0.0.1", "");
+  auto* scrollArea = dialog.findChild<QScrollArea*>("mcpDialogScrollArea");
+  QVERIFY(scrollArea);
+  auto* configurationPreview = dialog.findChild<QPlainTextEdit*>("mcpConfigurationPreview");
+  QVERIFY(configurationPreview);
+  auto* networkNote = dialog.findChild<QLabel*>("mcpNetworkNote");
+  auto* profileDescription = dialog.findChild<QLabel*>("mcpProfileDescription");
+  QVERIFY(networkNote);
+  QVERIFY(profileDescription);
+
+  const QScreen* screen = QGuiApplication::primaryScreen();
+  const int availableHeight = screen ? screen->availableGeometry().height() : 800;
+  QCOMPARE(dialog.height(), qMin(650, qMax(400, availableHeight - 48)));
+
+  dialog.show();
+  QCoreApplication::processEvents();
+  const int initialPreviewHeight = configurationPreview->height();
+  const int initialNetworkNoteHeight = networkNote->height();
+  const int initialProfileDescriptionHeight = profileDescription->height();
+  dialog.resize(dialog.width(), dialog.height() + 80);
+  QCoreApplication::processEvents();
+  QVERIFY(configurationPreview->height() > initialPreviewHeight);
+  QCOMPARE(networkNote->height(), initialNetworkNoteHeight);
+  QCOMPARE(profileDescription->height(), initialProfileDescriptionHeight);
+
+  dialog.resize(dialog.width(), 240);
+  QCoreApplication::processEvents();
+
+  QVERIFY(scrollArea->verticalScrollBar()->maximum() > 0);
+  QVERIFY(networkNote->height() >= networkNote->heightForWidth(networkNote->width()));
+  QVERIFY(profileDescription->height() >= profileDescription->heightForWidth(profileDescription->width()));
 }
 
 QTEST_MAIN(MuseMcpDialogTests)

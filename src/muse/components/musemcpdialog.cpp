@@ -10,6 +10,7 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFormLayout>
+#include <QFrame>
 #include <QHBoxLayout>
 #include <QHostAddress>
 #include <QJsonArray>
@@ -23,6 +24,8 @@
 #include <QProcess>
 #include <QProcessEnvironment>
 #include <QPushButton>
+#include <QScrollArea>
+#include <QScreen>
 #include <QStandardPaths>
 #include <QTimer>
 #include <QUrl>
@@ -58,7 +61,16 @@ MuseMcpDialog::MuseMcpDialog(const QString& serverScript, const QString& documen
   setWindowTitle(tr("Connect AI Agent (MCP)"));
   setMinimumWidth(560);
 
-  auto* layout = new QVBoxLayout(this);
+  auto* dialogLayout = new QVBoxLayout(this);
+  auto* scrollArea = new QScrollArea(this);
+  scrollArea->setObjectName(QStringLiteral("mcpDialogScrollArea"));
+  scrollArea->setFrameShape(QFrame::NoFrame);
+  scrollArea->setWidgetResizable(true);
+  auto* content = new QWidget(scrollArea);
+  auto* layout = new QVBoxLayout(content);
+  scrollArea->setWidget(content);
+  dialogLayout->addWidget(scrollArea, 1);
+
   auto* introduction = new QLabel(
     tr("MusE exposes selected song and transport operations to an MCP client. "
        "The client and AI model are configured separately; this dialog prepares "
@@ -95,6 +107,7 @@ MuseMcpDialog::MuseMcpDialog(const QString& serverScript, const QString& documen
     tr("Loopback is the default. A private IPv4 interface makes the bridge reachable "
        "from devices that can access that network. Pyro has no authentication; use "
        "this only on a trusted local network."), this);
+  networkNote->setObjectName(QStringLiteral("mcpNetworkNote"));
   networkNote->setWordWrap(true);
   form->addRow(networkNote);
 
@@ -142,13 +155,13 @@ MuseMcpDialog::MuseMcpDialog(const QString& serverScript, const QString& documen
   m_requirementsStatus->setWordWrap(true);
   m_connectionStatus->setObjectName("mcpConnectionStatus");
   m_connectionStatus->setWordWrap(true);
+  m_connectionStatus->hide();
   layout->addWidget(m_requirementsStatus);
   layout->addWidget(m_connectionStatus);
 
   m_configurationPreview->setObjectName("mcpConfigurationPreview");
   m_configurationPreview->setReadOnly(true);
-  m_configurationPreview->setMaximumHeight(150);
-  layout->addWidget(m_configurationPreview);
+  layout->addWidget(m_configurationPreview, 1);
 
   auto* actions = new QHBoxLayout;
   auto* copyConfiguration = new QPushButton(tr("Copy client configuration"), this);
@@ -161,7 +174,7 @@ MuseMcpDialog::MuseMcpDialog(const QString& serverScript, const QString& documen
 
   auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
   connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::accept);
-  layout->addWidget(buttons);
+  dialogLayout->addWidget(buttons);
 
   m_startAtLaunch->setChecked(startAtLaunch);
   m_startAtLaunch->setEnabled(m_pythonBridgeSupported);
@@ -193,7 +206,7 @@ MuseMcpDialog::MuseMcpDialog(const QString& serverScript, const QString& documen
   connect(m_pythonExecutable, &QLineEdit::textChanged, this, [this](const QString&) { updatePreview(); });
   connect(copyConfiguration, &QPushButton::clicked, this, [this]() {
     QApplication::clipboard()->setText(clientConfiguration());
-    m_connectionStatus->setText(tr("MCP client configuration copied to the clipboard."));
+    setConnectionStatus(tr("MCP client configuration copied to the clipboard."));
   });
   connect(openReadme, &QPushButton::clicked, this, &MuseMcpDialog::openDocumentation);
 
@@ -207,6 +220,10 @@ MuseMcpDialog::MuseMcpDialog(const QString& serverScript, const QString& documen
     m_requirementsStatus->setText(tr("Using the dedicated MCP Python environment. Check requirements to verify its packages."));
   else
     m_requirementsStatus->setText(tr("No dedicated MCP Python environment was found. The selected Python may not include MCP packages; check requirements or open the instructions to set one up."));
+
+  const QScreen* screen = parentWidget() ? parentWidget()->screen() : QApplication::primaryScreen();
+  const int availableHeight = screen ? screen->availableGeometry().height() : 800;
+  resize(width(), qMin(650, qMax(400, availableHeight - 48)));
 }
 
 MuseMcpDialog::~MuseMcpDialog()
@@ -295,7 +312,7 @@ void MuseMcpDialog::startProcess(ProcessPurpose purpose)
   if (m_process->state() != QProcess::NotRunning)
     return;
   if (!m_pythonBridgeSupported) {
-    m_connectionStatus->setText(tr("This MusE build does not include Python Bridge support."));
+    setConnectionStatus(tr("This MusE build does not include Python Bridge support."));
     return;
   }
   if (!QFileInfo::exists(m_serverScript)) {
@@ -330,7 +347,7 @@ void MuseMcpDialog::startProcess(ProcessPurpose purpose)
       environment.insert(QStringLiteral("MUSE_PYRO_NS_PORT"), m_nameserverPort);
     environment.insert(QStringLiteral("MUSE_PYRO_TIMEOUT"), QStringLiteral("10"));
     m_process->setArguments({m_serverScript, QStringLiteral("--check-connection")});
-    m_connectionStatus->setText(tr("Testing a read-only connection to the open MusE song..."));
+    setConnectionStatus(tr("Testing a read-only connection to the open MusE song..."));
   } else if (purpose == ProcessPurpose::Requirements) {
     m_process->setArguments({QStringLiteral("-c"),
       QStringLiteral("import Pyro5, mcp.server.fastmcp, pydantic, musepyroconfig; "
@@ -367,7 +384,7 @@ void MuseMcpDialog::finishProcess(int exitCode)
     else if (purpose == ProcessPurpose::Installation)
       m_requirementsStatus->setText(tr("Dependency installation timed out. Check your network connection and try again."));
     else
-      m_connectionStatus->setText(tr("The check timed out. Verify that MusE is running and the bridge is enabled."));
+      setConnectionStatus(tr("The check timed out. Verify that MusE is running and the bridge is enabled."));
     return;
   }
 
@@ -393,18 +410,24 @@ void MuseMcpDialog::finishProcess(int exitCode)
   const QJsonObject result = response.object();
   if (exitCode == 0 && result.value(QStringLiteral("ok")).toBool()) {
     const int trackCount = result.value(QStringLiteral("tracks")).toArray().size();
-    m_connectionStatus->setText(tr("Read-only connection succeeded. The open song has %1 track(s).")
-                                  .arg(trackCount));
+    setConnectionStatus(tr("Read-only connection succeeded. The open song has %1 track(s).")
+                          .arg(trackCount));
   } else if (!result.value(QStringLiteral("error")).toString().isEmpty()) {
-    m_connectionStatus->setText(tr("Connection failed: %1").arg(result.value(QStringLiteral("error")).toString()));
+    setConnectionStatus(tr("Connection failed: %1").arg(result.value(QStringLiteral("error")).toString()));
   } else {
-    m_connectionStatus->setText(tr("Connection failed: %1").arg(output.left(500)));
+    setConnectionStatus(tr("Connection failed: %1").arg(output.left(500)));
   }
 }
 
 void MuseMcpDialog::updatePreview()
 {
   m_configurationPreview->setPlainText(clientConfiguration());
+}
+
+void MuseMcpDialog::setConnectionStatus(const QString& message)
+{
+  m_connectionStatus->setText(message);
+  m_connectionStatus->setVisible(!message.isEmpty());
 }
 
 void MuseMcpDialog::updateProfileDescription()
@@ -421,11 +444,11 @@ void MuseMcpDialog::updateProfileDescription()
 void MuseMcpDialog::openDocumentation()
 {
   if (!QFileInfo::exists(m_documentation)) {
-    m_connectionStatus->setText(tr("Instructions were not found: %1").arg(m_documentation));
+    setConnectionStatus(tr("Instructions were not found: %1").arg(m_documentation));
     return;
   }
   if (!QDesktopServices::openUrl(QUrl::fromLocalFile(m_documentation)))
-    m_connectionStatus->setText(tr("Could not open the MCP instructions."));
+    setConnectionStatus(tr("Could not open the MCP instructions."));
 }
 
 } // namespace MusEGui
