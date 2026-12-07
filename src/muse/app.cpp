@@ -23,6 +23,13 @@
 //=========================================================
 
 #include <QClipboard>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QLineEdit>
 #include <QMessageBox>
 #include <QShortcut>
 #include <QWhatsThis>
@@ -39,13 +46,20 @@
 #include <QFile>
 #include <QIODevice>
 #include <QProcess>
+#include <QRadioButton>
 #include <QStatusBar>
 #include <QScreen>
+#include <QSet>
+#include <QTemporaryDir>
+#include <QVBoxLayout>
 
 #include <samplerate.h>
 
 #include <iostream>
 #include <algorithm>
+#include <memory>
+#include <QHash>
+#include <QVector>
 //#include <typeinfo>
 #include <random>
 
@@ -179,6 +193,170 @@ static pthread_t watchdogThread;
 //ErrorHandler *error;
 
 QStringList projectRecentList;
+
+namespace {
+
+struct ProjectAudioFile
+{
+    QString sourcePath;
+    QString destinationPath;
+    MusECore::SndFileR sourceFile;
+    MusECore::SndFileR destinationFile;
+};
+
+struct ProjectAudioEventReference
+{
+    MusECore::Event* event;
+    int fileIndex;
+    MusECore::SndFileR sourceFile;
+};
+
+bool getProjectTransferOptions(QWidget* parent, bool archive, const QString& initialDirectory,
+                               QString& destinationDirectory, bool& moveOriginals)
+{
+    QDialog dialog(parent);
+    dialog.setWindowTitle(archive ? QObject::tr("Archive project")
+                                  : QObject::tr("Move project with sources"));
+
+    auto* layout = new QVBoxLayout(&dialog);
+    auto* description = new QLabel(archive
+        ? QObject::tr("Select a folder for the compressed project archive.")
+        : QObject::tr("Select a folder for the project and its audio files."), &dialog);
+    layout->addWidget(description);
+
+    auto* pathLayout = new QHBoxLayout;
+    auto* destinationEdit = new QLineEdit(initialDirectory, &dialog);
+    auto* browseButton = new QPushButton(QObject::tr("Browse..."), &dialog);
+    pathLayout->addWidget(destinationEdit);
+    pathLayout->addWidget(browseButton);
+    layout->addLayout(pathLayout);
+
+    auto* copyButton = new QRadioButton(QObject::tr("Copy original files"), &dialog);
+    auto* moveButton = new QRadioButton(QObject::tr("Move original files"), &dialog);
+    copyButton->setChecked(true);
+    layout->addWidget(copyButton);
+    layout->addWidget(moveButton);
+
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    layout->addWidget(buttons);
+    QObject::connect(browseButton, &QPushButton::clicked, &dialog, [&]() {
+        const QString path = QFileDialog::getExistingDirectory(
+            &dialog, QObject::tr("Select destination folder"), destinationEdit->text(),
+            QFileDialog::ShowDirsOnly);
+        if (!path.isEmpty())
+            destinationEdit->setText(path);
+    });
+    QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+
+    if (dialog.exec() != QDialog::Accepted)
+        return false;
+
+    destinationDirectory = QDir::cleanPath(destinationEdit->text().trimmed());
+    moveOriginals = moveButton->isChecked();
+    return true;
+}
+
+QString projectArchiveSuffix()
+{
+#ifdef Q_OS_WIN
+    return QStringLiteral(".zip");
+#elif defined(Q_OS_MACOS)
+    return QStringLiteral(".zip");
+#else
+    return QStringLiteral(".tar.gz");
+#endif
+}
+
+#ifdef Q_OS_WIN
+QString powerShellLiteral(const QString& path)
+{
+    QString escapedPath = QDir::toNativeSeparators(path);
+    escapedPath.replace("'", "''");
+    return QString("'%1'").arg(escapedPath);
+}
+#endif
+
+bool createProjectArchive(const QString& sourceDirectory, const QString& archivePath, QString& error)
+{
+    QProcess process;
+#ifdef Q_OS_WIN
+    const QString command = QString("$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.IO.Compression.FileSystem; "
+                                    "[System.IO.Compression.ZipFile]::CreateFromDirectory(%1, %2, "
+                                    "[System.IO.Compression.CompressionLevel]::Optimal, $false)")
+        .arg(powerShellLiteral(sourceDirectory), powerShellLiteral(archivePath));
+    process.start(QStringLiteral("powershell"),
+                  QStringList() << QStringLiteral("-NoProfile") << QStringLiteral("-NonInteractive")
+                                << QStringLiteral("-Command") << command);
+#elif defined(Q_OS_MACOS)
+    process.start(QStringLiteral("ditto"),
+                  QStringList() << QStringLiteral("-c") << QStringLiteral("-k")
+                                << QStringLiteral("--sequesterRsrc") << QStringLiteral("--keepParent")
+                                << sourceDirectory << archivePath);
+#else
+    const QFileInfo sourceInfo(sourceDirectory);
+    process.start(QStringLiteral("tar"),
+                  QStringList() << QStringLiteral("-czf") << archivePath
+                                << QStringLiteral("-C") << sourceInfo.absolutePath()
+                                << sourceInfo.fileName());
+#endif
+    if (!process.waitForStarted()) {
+        error = process.errorString();
+        return false;
+    }
+    if (!process.waitForFinished(-1) || process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
+        error = process.errorString();
+        const QByteArray output = process.readAllStandardError();
+        if (!output.isEmpty())
+            error += QStringLiteral("\n") + QString::fromLocal8Bit(output);
+        return false;
+    }
+    return true;
+}
+
+QString availableAudioFileName(const QString& sourceName, QSet<QString>& usedNames)
+{
+    const QFileInfo info(sourceName);
+    const QString originalName = info.fileName();
+    QString candidate = originalName;
+    int suffix = 2;
+    while (usedNames.contains(candidate.toCaseFolded())) {
+        const QString extension = info.suffix().isEmpty()
+            ? QString()
+            : QStringLiteral(".") + info.suffix();
+        candidate = info.completeBaseName() + QStringLiteral("_") + QString::number(suffix++) + extension;
+    }
+    usedNames.insert(candidate.toCaseFolded());
+    return candidate;
+}
+
+class ProjectPlaybackGuard
+{
+    bool wasPlaying;
+    bool resumePlayback;
+
+public:
+    ProjectPlaybackGuard()
+        : wasPlaying(MusEGlobal::audio && MusEGlobal::audio->isPlaying()),
+          resumePlayback(wasPlaying)
+    {
+        if (wasPlaying) {
+            MusEGlobal::audio->msgPlay(false);
+            while (MusEGlobal::audio->isPlaying())
+                qApp->processEvents();
+        }
+    }
+
+    ~ProjectPlaybackGuard()
+    {
+        if (wasPlaying && resumePlayback && MusEGlobal::audio)
+            MusEGlobal::audio->msgPlay(true);
+    }
+
+    void keepStopped() { resumePlayback = false; }
+};
+
+} // namespace
 
 #ifdef HAVE_LASH
 #include <lash/lash.h>
@@ -770,6 +948,8 @@ MusE::MusE() : QMainWindow()
       fileSaveAsNewProjectAction = new QAction(*MusEGui::filesaveProjectSVGIcon, tr("Save As New &Project..."), this);
       fileSaveRevisionAction = new QAction(*MusEGui::filesaveRevisionSVGIcon, tr("Save New Re&vision"), this);
       fileSaveAsTemplateAction = new QAction(*MusEGui::filesaveTemplateSVGIcon, tr("Save As Te&mplate..."), this);
+      fileMoveProjectAction = new QAction(tr("Move project with sources"), this);
+      fileArchiveProjectAction = new QAction(tr("Archive project"), this);
 
       fileCloseAction = new QAction(*MusEGui::filecloseSVGIcon, tr("&Close"), this);
       
@@ -911,6 +1091,8 @@ MusE::MusE() : QMainWindow()
 
       connect(fileImportWaveAction, SIGNAL(triggered()), SLOT(importWave()));
       connect(fileMoveWaveFiles, SIGNAL(triggered()), SLOT(findUnusedWaveFiles()));
+      connect(fileMoveProjectAction, SIGNAL(triggered()), SLOT(moveProjectWithSources()));
+      connect(fileArchiveProjectAction, SIGNAL(triggered()), SLOT(archiveProject()));
       connect(quitAction, SIGNAL(triggered()), SLOT(quitDoc()));
 
       connect(editSongInfoAction, SIGNAL(triggered()), SLOT(startSongInfo()));
@@ -1098,6 +1280,9 @@ MusE::MusE() : QMainWindow()
       menu_file->addAction(fileSaveRevisionAction);
       menu_file->addAction(fileSaveAsNewProjectAction);
       menu_file->addAction(fileSaveAsTemplateAction);
+      menu_file->addSeparator();
+      menu_file->addAction(fileMoveProjectAction);
+      menu_file->addAction(fileArchiveProjectAction);
       menu_file->addSeparator();
       menu_file->addAction(fileCloseAction);
       menu_file->addSeparator();
@@ -3042,6 +3227,324 @@ void MusE::saveNewRevision()
 
     project.setFile(newFilePath);
   }
+}
+void MusE::moveProjectWithSources()
+{
+  transferProject(false);
+}
+void MusE::archiveProject()
+{
+  transferProject(true);
+}
+void MusE::transferProject(bool archive)
+{
+  const QString originalProjectFileName = project.filePath();
+  const QString sourceProjectFile = QFileInfo(project.absoluteFilePath()).absoluteFilePath();
+  const QFileInfo sourceProjectInfo(sourceProjectFile);
+  if (!sourceProjectInfo.exists() || sourceProjectInfo.fileName().isEmpty() ||
+      MusEGlobal::museProject == MusEGlobal::museProjectInitPath) {
+    QMessageBox::warning(this, tr("Project transfer"),
+                         tr("Save the project before moving or archiving it."));
+    return;
+  }
+#ifndef USE_SENDPOSTEDEVENTS_FOR_TOPWIN_CLOSE
+  if (_busyWithLoading) {
+    QMessageBox::warning(this, tr("Project transfer"),
+                         tr("A project is currently loading or closing."));
+    return;
+  }
+#endif
+  if (MusEGlobal::audio && MusEGlobal::audio->isRecording()) {
+    QMessageBox::warning(this, tr("Project transfer"),
+                         tr("Stop recording before moving or archiving the project."));
+    return;
+  }
+  const QString sourceDirectory = sourceProjectInfo.absolutePath();
+  QString destinationDirectory;
+  bool moveOriginals = false;
+  if (!getProjectTransferOptions(this, archive,
+                                 QDir::cleanPath(QDir(sourceDirectory).absoluteFilePath("..")),
+                                 destinationDirectory, moveOriginals))
+    return;
+  const QFileInfo destinationInfo(destinationDirectory);
+  if (!destinationInfo.exists() || !destinationInfo.isDir()) {
+    QMessageBox::warning(this, tr("Project transfer"),
+                         tr("The destination folder does not exist."));
+    return;
+  }
+  destinationDirectory = destinationInfo.canonicalFilePath();
+  const QString projectFileName = sourceProjectInfo.fileName();
+  const QString projectBaseName = sourceProjectInfo.completeBaseName();
+  const QString destinationProjectFile = QDir(destinationDirectory).filePath(projectFileName);
+  const QString archivePath = QDir(destinationDirectory).filePath(projectBaseName + projectArchiveSuffix());
+  if (archive) {
+    if (QFileInfo::exists(archivePath)) {
+      QMessageBox::warning(this, tr("Project transfer"),
+                           tr("The archive already exists:\n%1").arg(archivePath));
+      return;
+    }
+  } else {
+    const QString canonicalSourceDirectory = QFileInfo(sourceDirectory).canonicalFilePath();
+    const QString relativeDestination = QDir(canonicalSourceDirectory).relativeFilePath(destinationDirectory);
+    if (relativeDestination == QStringLiteral(".") ||
+        (!relativeDestination.startsWith(QStringLiteral("..")) && !QDir::isAbsolutePath(relativeDestination)) ||
+        QFileInfo(destinationProjectFile).absoluteFilePath() == sourceProjectFile) {
+      QMessageBox::warning(this, tr("Project transfer"),
+                           tr("Choose a destination different from the current project folder."));
+      return;
+    }
+    if (QFileInfo::exists(destinationProjectFile)) {
+      QMessageBox::warning(this, tr("Project transfer"),
+                           tr("The project file already exists:\n%1").arg(destinationProjectFile));
+      return;
+    }
+  }
+  std::unique_ptr<QTemporaryDir> stagingDirectory;
+  QVector<ProjectAudioFile> audioFiles;
+  QVector<ProjectAudioEventReference> eventReferences;
+  QHash<QString, int> audioFileIndexes;
+  QSet<QString> sourceAudioPaths;
+  QString audioError;
+  MusECore::WaveTrackList* waveTracks = MusEGlobal::song->waves();
+  for (MusECore::iWaveTrack trackIt = waveTracks->begin(); trackIt != waveTracks->end(); ++trackIt) {
+    MusECore::WaveTrack* track = *trackIt;
+    for (MusECore::iPart partIt = track->parts()->begin(); partIt != track->parts()->end(); ++partIt) {
+      MusECore::Part* part = partIt->second;
+      MusECore::EventList& events = part->nonconst_events();
+      for (MusECore::iEvent eventIt = events.begin(); eventIt != events.end(); ++eventIt) {
+        MusECore::Event& event = eventIt->second;
+        if (event.type() != MusECore::Wave)
+          continue;
+        MusECore::SndFileR soundFile = event.sndFile();
+        if (soundFile.isNull()) {
+          audioError = tr("The project contains an audio event with no linked file.");
+          break;
+        }
+        const QFileInfo linkedAudioInfo(soundFile.path());
+        const QString sourcePath = linkedAudioInfo.isAbsolute()
+            ? linkedAudioInfo.absoluteFilePath()
+            : QDir(sourceDirectory).absoluteFilePath(soundFile.path());
+        const QFileInfo audioInfo(sourcePath);
+        if (!audioInfo.exists() || !audioInfo.isFile()) {
+          audioError = tr("A linked audio file could not be found:\n%1").arg(sourcePath);
+          break;
+        }
+        QString key = audioInfo.canonicalFilePath();
+        if (key.isEmpty())
+          key = QDir::cleanPath(sourcePath);
+        int fileIndex = audioFileIndexes.value(key, -1);
+        if (fileIndex < 0) {
+          ProjectAudioFile file;
+          file.sourcePath = sourcePath;
+          file.sourceFile = soundFile;
+          fileIndex = audioFiles.size();
+          audioFiles.append(file);
+          audioFileIndexes.insert(key, fileIndex);
+        }
+        sourceAudioPaths.insert(sourcePath);
+        eventReferences.append(ProjectAudioEventReference{&event, fileIndex, soundFile});
+      }
+      if (!audioError.isEmpty())
+        break;
+    }
+    if (!audioError.isEmpty())
+      break;
+  }
+  if (!audioError.isEmpty()) {
+    QMessageBox::warning(this, tr("Project transfer"), audioError);
+    return;
+  }
+  QString packageDirectory = destinationDirectory;
+  QString stagedArchivePath;
+  if (archive) {
+    stagingDirectory.reset(new QTemporaryDir(QDir(destinationDirectory).filePath(".muse-archive-XXXXXX")));
+    if (!stagingDirectory->isValid()) {
+      QMessageBox::critical(this, tr("Project transfer"),
+                            tr("Could not create temporary archive files: %1").arg(stagingDirectory->errorString()));
+      return;
+    }
+    packageDirectory = stagingDirectory->filePath(projectBaseName);
+    stagedArchivePath = stagingDirectory->filePath(projectBaseName + projectArchiveSuffix());
+    if (!QDir().mkpath(packageDirectory)) {
+      QMessageBox::critical(this, tr("Project transfer"),
+                            tr("Could not create the temporary project folder."));
+      return;
+    }
+  } else if (!audioFiles.isEmpty() && QFileInfo::exists(QDir(packageDirectory).filePath("audio"))) {
+    QMessageBox::warning(this, tr("Project transfer"),
+                         tr("The destination already contains an audio folder."));
+    return;
+  }
+  const QString packageProjectFile = QDir(packageDirectory).filePath(projectFileName);
+  const QString packageAudioDirectory = QDir(packageDirectory).filePath("audio");
+  if (!archive && QFileInfo::exists(packageProjectFile)) {
+    QMessageBox::warning(this, tr("Project transfer"),
+                         tr("The project file already exists:\n%1").arg(packageProjectFile));
+    return;
+  }
+  QSet<QString> usedAudioNames;
+  for (ProjectAudioFile& file : audioFiles) {
+    const QString audioName = availableAudioFileName(QFileInfo(file.sourcePath).fileName(), usedAudioNames);
+    file.destinationPath = QDir(packageAudioDirectory).filePath(audioName);
+  }
+  bool audioDirectoryCreated = false;
+  if (!audioFiles.isEmpty()) {
+    if (!QDir().mkpath(packageAudioDirectory)) {
+      QMessageBox::critical(this, tr("Project transfer"),
+                            tr("Could not create the destination audio folder."));
+      return;
+    }
+    audioDirectoryCreated = true;
+  }
+  QStringList copiedAudioFiles;
+  bool archiveCreated = false;
+  auto removePackageFiles = [&]() {
+    for (const QString& path : copiedAudioFiles)
+      QFile::remove(path);
+    if (!archive && QFileInfo::exists(packageProjectFile))
+      QFile::remove(packageProjectFile);
+    if (!archive && audioDirectoryCreated)
+      QDir().rmdir(packageAudioDirectory);
+    if (archiveCreated && QFileInfo::exists(archivePath))
+      QFile::remove(archivePath);
+  };
+  for (ProjectAudioFile& file : audioFiles) {
+    if (!QFile::copy(file.sourcePath, file.destinationPath)) {
+      const QString failedPath = file.sourcePath;
+      removePackageFiles();
+      QMessageBox::critical(this, tr("Project transfer"),
+                            tr("Could not copy the linked audio file:\n%1").arg(failedPath));
+      return;
+    }
+    copiedAudioFiles.append(file.destinationPath);
+    file.destinationFile = MusECore::sndFileGetWave(
+        file.destinationPath, true, true, false,
+        file.sourceFile.audioConverterSettings(), file.sourceFile.stretchList());
+    if (file.destinationFile.isNull()) {
+      removePackageFiles();
+      QMessageBox::critical(this, tr("Project transfer"),
+                            tr("Could not open a copied audio file:\n%1").arg(file.destinationPath));
+      return;
+    }
+  }
+  ProjectPlaybackGuard playbackGuard;
+  const QString previousProjectDirectory = MusEGlobal::museProject;
+  const QString previousCurrentDirectory = QDir::currentPath();
+  const bool wasDirty = MusEGlobal::song->dirty;
+  auto restoreOriginalProject = [&]() {
+    for (ProjectAudioEventReference& reference : eventReferences)
+      reference.event->setSndFile(reference.sourceFile);
+    MusEGlobal::museProject = previousProjectDirectory;
+    QDir::setCurrent(previousCurrentDirectory);
+    MusEGlobal::song->dirty = wasDirty;
+    if (wasDirty)
+      setDirty();
+    else
+      setWindowTitle(projectTitle(project.absoluteFilePath()));
+  };
+  for (ProjectAudioEventReference& reference : eventReferences) {
+    MusECore::SndFileR destinationFile = audioFiles[reference.fileIndex].destinationFile;
+    reference.event->setSndFile(destinationFile);
+  }
+  MusEGlobal::museProject = packageDirectory;
+  if (!save(packageProjectFile, false, writeTopwinState)) {
+    restoreOriginalProject();
+    removePackageFiles();
+    return;
+  }
+  if (archive) {
+    QString archiveError;
+    if (!createProjectArchive(packageDirectory, stagedArchivePath, archiveError) ||
+        !QFileInfo::exists(stagedArchivePath)) {
+      if (archiveError.isEmpty())
+        archiveError = tr("The compressor did not create an archive file.");
+      restoreOriginalProject();
+      removePackageFiles();
+      QMessageBox::critical(this, tr("Project transfer"),
+                            tr("Could not create the project archive:\n%1").arg(archiveError));
+      return;
+    }
+    if (!QFile::rename(stagedArchivePath, archivePath)) {
+      restoreOriginalProject();
+      QMessageBox::critical(this, tr("Project transfer"),
+                            tr("Could not move the completed archive to its destination:\n%1").arg(archivePath));
+      return;
+    }
+    archiveCreated = true;
+    if (moveOriginals) {
+      fileClose();
+#ifndef USE_SENDPOSTEDEVENTS_FOR_TOPWIN_CLOSE
+      while (_busyWithLoading)
+        qApp->processEvents();
+#endif
+      if (QFileInfo(project.absoluteFilePath()).absoluteFilePath() == sourceProjectFile) {
+        restoreOriginalProject();
+        QMessageBox::warning(this, tr("Project transfer"),
+                             tr("The archive was created, but the project could not be closed; original files were kept."));
+        return;
+      }
+      int recentIndex = projectRecentList.indexOf(originalProjectFileName);
+      if (recentIndex >= 0)
+        projectRecentList.removeAt(recentIndex);
+      recentIndex = projectRecentList.indexOf(sourceProjectFile);
+      if (recentIndex >= 0)
+        projectRecentList.removeAt(recentIndex);
+      saveProjectRecentList();
+      playbackGuard.keepStopped();
+      for (ProjectAudioEventReference& reference : eventReferences)
+        reference.sourceFile = MusECore::SndFileR();
+      for (ProjectAudioFile& file : audioFiles) {
+        file.sourceFile = MusECore::SndFileR();
+        file.destinationFile = MusECore::SndFileR();
+      }
+      eventReferences.clear();
+      audioFiles.clear();
+    } else {
+      restoreOriginalProject();
+    }
+  } else if (moveOriginals) {
+    project.setFile(packageProjectFile);
+    MusEGlobal::museProject = packageDirectory;
+    QDir::setCurrent(packageDirectory);
+    _lastProjectFilePath = packageProjectFile;
+    _lastProjectWasTemplate = false;
+    _lastProjectLoadedConfig = true;
+    setWindowTitle(projectTitle(project.absoluteFilePath()));
+    int recentIndex = projectRecentList.indexOf(originalProjectFileName);
+    if (recentIndex >= 0)
+      projectRecentList.removeAt(recentIndex);
+    recentIndex = projectRecentList.indexOf(sourceProjectFile);
+    if (recentIndex >= 0)
+      projectRecentList.removeAt(recentIndex);
+    addProjectToRecentList(packageProjectFile);
+    for (ProjectAudioEventReference& reference : eventReferences)
+      reference.sourceFile = MusECore::SndFileR();
+    for (ProjectAudioFile& file : audioFiles)
+      file.sourceFile = MusECore::SndFileR();
+    eventReferences.clear();
+    audioFiles.clear();
+  } else {
+    restoreOriginalProject();
+  }
+  if (moveOriginals) {
+    QStringList failedRemovals;
+    for (const QString& path : sourceAudioPaths) {
+      if (QFileInfo::exists(path) && !QFile::remove(path))
+        failedRemovals.append(path);
+    }
+    if (QFileInfo::exists(sourceProjectFile) && !QFile::remove(sourceProjectFile))
+      failedRemovals.append(sourceProjectFile);
+    if (!failedRemovals.isEmpty()) {
+      QMessageBox::warning(this, tr("Project transfer"),
+                           tr("The project was copied successfully, but some original files could not be removed:\n%1")
+                               .arg(failedRemovals.join(QLatin1Char('\n'))));
+      return;
+    }
+  }
+  QMessageBox::information(this, tr("Project transfer"), archive
+      ? tr("The project archive was created successfully.")
+      : (moveOriginals ? tr("The project and its audio files were moved successfully.")
+                       : tr("The project and its audio files were copied successfully.")));
 }
 //---------------------------------------------------------
 //   saveAs

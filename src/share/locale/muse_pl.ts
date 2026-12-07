@@ -12845,6 +12845,14 @@ Można też wybrać opcję Zapisz w menu Plik lub użyć kombinacji Ctrl-S.
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Move project with sources</source>
+        <translation>Przenieś projekt ze źródłami</translation>
+    </message>
+    <message>
+        <source>Archive project</source>
+        <translation>Archiwizuj projekt</translation>
+    </message>
+    <message>
         <source>&amp;Close</source>
         <translation type="unfinished">Z&amp;amknij</translation>
     </message>
