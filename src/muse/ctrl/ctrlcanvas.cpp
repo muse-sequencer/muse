@@ -2514,8 +2514,6 @@ void CtrlCanvas::newVal(int x1, int y1, int x2, int y2)
             }
             
             do_redraw = true;    // Let songChanged handle the redraw upon SC_SELECTION.
-            
-            prev_ev = i;
       }
 
       if(ctrl)  
