@@ -69,6 +69,7 @@ typedef intptr_t VstIntPtr;
 #include "synth.h"
 #include "plugin.h"
 #include "midictrl.h"
+#include "vst_param_poll.h"
 
 #include <semaphore.h>
 
@@ -127,6 +128,10 @@ class VstNativeSynth : public Synth {
       std::vector<unsigned long> rpIdx; // Port number to control input index. Item is -1 if it's not a control input.
       bool _hasGui;
       bool _hasChunks;
+      // Whether the library is a bridge running a Windows plugin in Wine. Valid while loaded.
+      bool _isBridged;
+
+      void detectBridge();
 
    public:
       VstNativeSynth(const MusEPlugin::PluginScanInfoStruct& info);
@@ -146,6 +151,7 @@ class VstNativeSynth : public Synth {
       bool hasChunks()  const { return _hasChunks; }
       const std::vector<unsigned long>* getRpIdx() { return &rpIdx; }
       bool usesTransportSource() const { return _usesTransportSource; }
+      bool isBridged() const { return _isBridged; }
 
       static VstIntPtr pluginHostCallback(VstNativeSynthOrPlugin *userData, VstInt32 opcode, VstInt32 index, VstIntPtr value, void* ptr, float opt);
       static void guiAudioMasterUpdateDisplay(VstNativeSynthOrPlugin *userData);
@@ -200,6 +206,8 @@ class VstNativeSynthIF : public SynthIF
       AEffect* _plugin;
       MusEGui::VstNativeEditor* _editor;
       bool _guiVisible;
+      // Decides which parameters to read for changes in each cycle.
+      VstParamPoller _paramPoller;
       bool _inProcess; // To inform the callback of the 'process level' - are we in the audio thread?
 
       // Struct array to keep track of pressed flags and so on. // TODO: Not used yet. REMOVE Tim. Or keep.
@@ -389,6 +397,8 @@ public:
     virtual bool hasNativeGui() const;
     virtual void showNativeGui ( PluginI *p, bool bShow );
     virtual bool nativeGuiVisible (const PluginI *p ) const;
+    // Whether the library is a bridge running a Windows plugin in Wine.
+    bool isBridged() const { return _synth && _synth->isBridged(); }
     void updateNativeGuiWindowTitle(const PluginI *p) const;
     virtual QString getCustomConfiguration(LADSPA_Handle handle);
     // Returns true if, among other data, there was indeed custom data.

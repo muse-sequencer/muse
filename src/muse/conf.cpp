@@ -1450,6 +1450,12 @@ void readConfiguration(Xml& xml, bool doReadMidiPortConfig, bool doReadGlobalCon
                             MusEGlobal::config.audioAutomationOptimize = xml.parseInt();
                         else if (tag == "audioAutomationPointRadius")
                             MusEGlobal::config.audioAutomationPointRadius = xml.parseInt();
+                        else if (tag == "vstParamPollNative")
+                            MusEGlobal::config.vstParamPollNative = xml.parseInt();
+                        else if (tag == "vstParamPollBridged")
+                            MusEGlobal::config.vstParamPollBridged = xml.parseInt();
+                        else if (tag == "vstParamPollPeriod")
+                            MusEGlobal::config.vstParamPollPeriod = xml.parseInt();
 
 
                         // ---- the following only skips obsolete entries ----
@@ -2168,6 +2174,9 @@ void MusE::writeGlobalConfiguration(int level, MusECore::Xml& xml) const
       xml.intTag(level, "audioAutomationShowBoxes", MusEGlobal::config.audioAutomationShowBoxes);
       xml.intTag(level, "audioAutomationOptimize", MusEGlobal::config.audioAutomationOptimize);
       xml.intTag(level, "audioAutomationPointRadius", MusEGlobal::config.audioAutomationPointRadius);
+      xml.intTag(level, "vstParamPollNative", MusEGlobal::config.vstParamPollNative);
+      xml.intTag(level, "vstParamPollBridged", MusEGlobal::config.vstParamPollBridged);
+      xml.intTag(level, "vstParamPollPeriod", MusEGlobal::config.vstParamPollPeriod);
 
       for (int i = 1; i < NUM_FONTS; ++i) {
             xml.strTag(level, QString("font") + QString::number(i), MusEGlobal::config.fonts[i].toString());

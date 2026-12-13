@@ -433,7 +433,10 @@ GlobalConfigValues config = {
       true,                         // audioAutomationDrawDiscrete
       true,                         // audioAutomationShowBoxes
       true,                         // audioAutomationOptimize
-      2                             // audioAutomationPointRadius
+      2,                            // audioAutomationPointRadius
+      VstParamPollEveryCycle,       // vstParamPollNative
+      VstParamPollReduced,          // vstParamPollBridged
+      250                           // vstParamPollPeriod (ms)
 };
 
 } // namespace MusEGlobal

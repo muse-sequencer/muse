@@ -10,7 +10,9 @@ env:
 
 jobs:
   latest:
-    runs-on: ubuntu-latest
+    # Not ubuntu-latest: Ubuntu 26.04 has lilv 0.26.2, which crashes in lilv_plugin_get_uis()
+    # when an LV2 plugin is installed twice (fixed in lilv 0.26.4). The AppImage bundles it.
+    runs-on: ubuntu-24.04
 
     steps:
     - uses: actions/checkout@v4
