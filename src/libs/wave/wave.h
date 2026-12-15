@@ -26,6 +26,7 @@
 
 #include <list>
 #include <vector>
+#include <functional>
 #include <sndfile.h>
 #include <atomic>
 // For atomic<U*>, according to docs.
@@ -40,6 +41,8 @@
 #include "audio_convert/audio_converter_settings_group.h"
 
 namespace MusECore {
+
+using WaveCacheProgress = std::function<bool(sf_count_t, sf_count_t)>;
 
 //---------------------------------------------------------
 //   SndFileVirtualData
@@ -157,8 +160,10 @@ class SndFile {
       // For virtual (memory or stream) operation.
       SndFileVirtualData& virtualData() { return _virtualData; }
 
-      void createCache(const QString& path, bool showProgress, bool bWrite, sf_count_t cstart = 0);
-      void readCache(const QString& path, bool progress);
+      bool createCache(const QString& path, bool showProgress, bool bWrite, sf_count_t cstart = 0,
+                       const WaveCacheProgress& progressCallback = {});
+      bool readCache(const QString& path, bool progress,
+                     const WaveCacheProgress& progressCallback = {});
 
       // Creates a new converter based on the supplied settings and AudioConverterSettings::ModeType mode.
       // If isLocalSettings is true, settings is treated as a local settings which may override the 
@@ -175,7 +180,8 @@ class SndFile {
 
       // When using the virtual interface, be sure to call setFormat before opening.
       //!< returns true on error
-      bool openRead(bool createCache=true, bool showProgress=true);
+      bool openRead(bool createCache=true, bool showProgress=true,
+                    const WaveCacheProgress& progressCallback = {});
       //!< returns true on error
       bool openWrite();
       void close();
@@ -329,7 +335,8 @@ class SndFileR {
         bool doStretch) const;
 
       // When using the virtual interface, be sure to call setFormat before opening.
-      bool openRead(bool createCache=true);
+      bool openRead(bool createCache=true, bool showProgress=true,
+                    const WaveCacheProgress& progressCallback = {});
       bool openWrite();
       void close();
       void remove();
