@@ -897,9 +897,9 @@ void MidiAlsaDevice::processMidi(unsigned int curFrame)
 
   //--------------------------------------------------------------------------------
   // For now we stop ALL ring buffer processing until any sysex transmission is finished.
-  // TODO FIXME Some realtime events ARE allowed while sending a sysex. Let that happen below... 
+  // Some realtime events ARE allowed while sending a sysex. Let that happen below...
   //--------------------------------------------------------------------------------
-  
+
   SysExOutputProcessor* sop = sysExOutProcessor();
   // Don't bother if not 'running'.
   if(do_process)
@@ -956,7 +956,7 @@ void MidiAlsaDevice::processMidi(unsigned int curFrame)
       break;
     }
   }
-  
+
   MidiPlayEvent buf_ev;
 
   // If stopping or not 'running' just purge ALL playback FIFO and container events.
@@ -1012,7 +1012,6 @@ void MidiAlsaDevice::processMidi(unsigned int curFrame)
   // Don't bother if not 'running'.
   if(do_process)
   {
-
     iMPEvent impe_pb = _outPlaybackEvents.begin();
     iMPEvent impe_us = _outUserEvents.begin();
     bool using_pb;
@@ -1039,58 +1038,37 @@ void MidiAlsaDevice::processMidi(unsigned int curFrame)
   #ifdef ALSA_DEBUG
         fprintf(stderr, " alsa play event is for future:%lu, breaking loop now\n", e.time());
   #endif
+        // The two buffers are sorted by time.
+        // This event and all others after in both buffers are for the next cycle.
+        // So it's OK to break.
         break;
       }
 
-      // Is the sysex processor not in a Clear state?
+      // Is the sysex processor in a Clear state?
       // Only realtime events are allowed to be sent while a sysex is in progress.
-      // The delayed events list is pre-allocated with reserve().
-      // According to http://en.cppreference.com/w/cpp/container/vector/clear,
-      //  clear() shall not change the capacity. That statement references here:
-      // https://stackoverflow.com/questions/18467624/what-does-the-standard-say-
-      //  about-how-calling-clear-on-a-vector-changes-the-capac/18467916#18467916
-      // But http://www.cplusplus.com/reference/vector/vector/clear
-      //  has not been updated to clarify this situation.
-      if(sop->state() != SysExOutputProcessor::Clear)
+      // Otherwise, leave the event in the buffer so it is picked up next cycle.
+      if(sop->state() == SysExOutputProcessor::Clear ||
+         // Is it a realtime message? Allow it.
+         (e.type() >= 0xf8 && e.type() <= 0xff))
       {
-        // Is it a realtime message?
-        if(e.type() >= 0xf8 && e.type() <= 0xff)
-          // Process it now.
-          processEvent(e);
-        else
-          // Store it for later.
-          _sysExOutDelayedEvents->push_back(e);
-      }
-      else
-      {
-        // Process any delayed events.
-        const unsigned int sz = _sysExOutDelayedEvents->size();
-        for(unsigned int i = 0; i < sz; ++i)
-          processEvent(_sysExOutDelayedEvents->at(i));
-
-        // Let's check that capacity out of curiosity...
-        const unsigned int cap = _sysExOutDelayedEvents->capacity();
-        // Done with the delayed event list. Clear it.
-        _sysExOutDelayedEvents->clear();
-
-        // Throw up a developer warning if things are fishy.
-        if(_sysExOutDelayedEvents->capacity() != cap)
-          fprintf(stderr, "WARNING: MidiAlsaDevice::processMidi() delayed events vector "
-                  "capacity:%u is not the same as before clear:%u\n",
-                  (unsigned int)_sysExOutDelayedEvents->capacity(), cap);
-
         // If processEvent fails, although we would like to not miss events by keeping them
         //  until next cycle and trying again, that can lead to a large backup of events
         //  over a long time. So we'll just... miss them.
         processEvent(e);
-      }
 
-      // Successfully processed event. Remove it from FIFO.
-      // C++11.
-      if(using_pb)
-        impe_pb = _outPlaybackEvents.erase(impe_pb);
+        // Successfully processed event. Remove it from the buffer.
+        if(using_pb)
+          impe_pb = _outPlaybackEvents.erase(impe_pb);
+        else
+          impe_us = _outUserEvents.erase(impe_us);
+      }
       else
-        impe_us = _outUserEvents.erase(impe_us);
+      {
+        if(using_pb)
+          ++impe_pb;
+        else
+          ++impe_us;
+      }
     }
   }
 }

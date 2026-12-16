@@ -1,3 +1,10 @@
+15.12.2026
+    - FIX: From forums: MIDI controllers are being sent before SysEx. (Tim)
+      Controllers were not timestamped correctly.
+      Also, sometimes controllers were not being sent at all.
+      Eliminated ALSA driver 'SysEx delayed events' list.
+      Instead, keep the event around in the event buffers, until next cycle.
+      Tested OK with ALSA and Jack. The order correct: SysEx then controllers.
 13.12.2026
     - FIX 1380: Crash when drawing midi CC. (Tim)
 06.12.2026

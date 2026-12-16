@@ -269,18 +269,18 @@ void MidiPort::setMidiDevice(MidiDevice* dev, MidiInstrument* instrument)
 
 bool MidiPort::sendPendingInitializations(bool force)
 {
-  if(!_device || !_device->writeEnable())   // Not writable?
+  if(!_device || !_device->writeEnable())   // Not writeable?
     return false;
-  
+
   bool rv = true;
   const int port = portno();
-  
+
   //
   // test for explicit instrument initialization
   //
 
-//   unsigned last_tick = 0;
   unsigned last_frame = 0;
+  const unsigned syncf = MusEGlobal::audio->curSyncFrame();
   const MusECore::MidiInstrument* instr = instrument();
   if(instr && MusEGlobal::config.midiSendInit && (force || !_initializationsSent))
   {
@@ -292,7 +292,7 @@ bool MidiPort::sendPendingInitializations(bool force)
       {
         if(ie->second.type() == Sysex)
           last_frame += sysexDuration(ie->second.dataLen(), MusEGlobal::sampleRate);
-        MusECore::MidiPlayEvent ev = ie->second.asMidiPlayEvent(last_frame + MusEGlobal::audio->curSyncFrame(), port, 0);
+        MusECore::MidiPlayEvent ev = ie->second.asMidiPlayEvent(last_frame + syncf, port, 0);
         _device->putEvent(ev, MidiDevice::NotLate);
       }
       // Give a bit of time for the last Init sysex to settle?
@@ -300,13 +300,13 @@ bool MidiPort::sendPendingInitializations(bool force)
     }
     _initializationsSent = true; // Mark as having been sent.
   }
-    
+
   // Send the Instrument controller default values.
-  sendInitialControllers(last_frame);
+  sendInitialControllers(last_frame + syncf);
 
   return rv;
 }
-      
+
 //---------------------------------------------------------
 //   sendInitialControllers
 //   Return true if success.
