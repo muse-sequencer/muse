@@ -120,10 +120,6 @@ void MidiDevice::init()
       _playbackEventBuffers = new LockFreeMPSCRingBuffer<MidiPlayEvent>(1024);
       _userEventBuffers = new LockFreeMPSCRingBuffer<MidiPlayEvent>(1024);
       
-      _sysExOutDelayedEvents = new std::vector<MidiPlayEvent>;
-      // Initially reserve a fair number of items to hold potentially a lot 
-      //  of messages when the sysex processor is busy (in the Sending state).
-      _sysExOutDelayedEvents->reserve(1024);
       _stopFlag.store(false);
 
       _state         = QString("Closed");
@@ -164,8 +160,6 @@ MidiDevice::MidiDevice(const QString& n)
 
 MidiDevice::~MidiDevice() 
 {
-    if(_sysExOutDelayedEvents)
-      delete _sysExOutDelayedEvents;
     if(_extClockHistoryFifo)
       delete _extClockHistoryFifo;
     if(_userEventBuffers)

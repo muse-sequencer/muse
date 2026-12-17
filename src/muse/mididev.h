@@ -149,9 +149,6 @@ class MidiDevice {
       SysExInputProcessor _sysExInProcessor;
       // For processing system exclusive output chunks.
       SysExOutputProcessor _sysExOutProcessor;
-      // Holds all non-realtime events while the sysex processor is in the Sending state.
-      // The official midi specs say only realtime messages can be mingled in the middle of a sysex.
-      std::vector<MidiPlayEvent> *_sysExOutDelayedEvents;
       
       MPEventList _stuckNotes; // Playback: Pending note-offs put directly to the device corresponding to currently playing notes
       
