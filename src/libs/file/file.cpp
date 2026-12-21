@@ -190,6 +190,10 @@ bool File::close()
   return true;
 }
 
+bool File::remove() { return _qfile.remove(); }
+
+bool File::rename(const QString &newName) { return _qfile.rename(newName); }
+
 QIODevice *File::iodevice()
 {
   if(isCompressed())

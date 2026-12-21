@@ -2740,8 +2740,7 @@ bool MusE::save(const QString& name, bool overwriteWarn, bool writeTopwins)
                + f.errorString();
             QMessageBox::critical(this,
                tr("MusE: Write File failed"), s);
-            // REMOVE Tim. tmp. FIXME TODO: What is the Qt equivalent of this? Why unlink?
-            unlink(f.filePath().toLocal8Bit().constData());
+            f.remove();
             return false;
             }
       else {
