@@ -50,6 +50,7 @@ class File : public QObject
     QFile _qfile;
     QProcess _qproc;
     ZipType _zipType;
+    QIODevice::OpenMode _openMode;
 
     void init();
     QString zipName(ZipType type) const;

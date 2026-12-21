@@ -2731,18 +2731,20 @@ bool MusE::save(const QString& name, bool overwriteWarn, bool writeTopwins)
             return false;
       MusECore::Xml xml(f.iodevice());
       write(xml, writeTopwins);
-      if (f.error() != MusEFile::File::NoError) {
+      // Close (and thereby finish the compression process if compressed)
+      // before checking for errors, since a compressed write only completes
+      // and reports its exit status on close.
+      const bool closeOk = f.close();
+      if (!closeOk || f.error() != MusEFile::File::NoError) {
             QString s = "Write File\n" + name + "\nfailed: "
                + f.errorString();
             QMessageBox::critical(this,
                tr("MusE: Write File failed"), s);
-            f.close();
             // REMOVE Tim. tmp. FIXME TODO: What is the Qt equivalent of this? Why unlink?
-            unlink(name.toLocal8Bit().constData());
+            unlink(f.filePath().toLocal8Bit().constData());
             return false;
             }
       else {
-            f.close();
             MusEGlobal::song->dirty = false;
             setWindowTitle(projectTitle(project.absoluteFilePath()));
             saveIncrement = 0;
