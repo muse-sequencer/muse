@@ -28,12 +28,13 @@
 namespace MusEFile {
 
 File::File()
-  : _zipType(UnZippedType)
+  : _zipType(UnZippedType), _openMode(QIODevice::NotOpen)
 {
 }
 
 File::File(const QString &name, const QString &ext, QObject *parent)
-  : QObject(parent), _fi(name), _name(name), _ext(ext), _zipType(UnZippedType)
+  : QObject(parent), _fi(name), _name(name), _ext(ext), _zipType(UnZippedType),
+    _openMode(QIODevice::NotOpen)
 {
   init();
 }
@@ -94,31 +95,53 @@ bool File::open(QIODevice::OpenMode mode)
 {
   bool isErr = false;
   QString errtxt;
+  _openMode = mode;
   if (isCompressed())
   {
     _qproc.setParent(this);
     QStringList args;
 
     if (mode == QIODevice::ReadOnly)
-      args << "-d";
-    args << "-c" << _fi.filePath();
-
-    _qproc.start(zipName(zipType()), args, mode);
-
-    // TESTING: Hm. Program must finish before we can read? What if the file is very large?
-    // All that data goes into the stdout before we can actually read it? Worried about buffer limits.
-    // QProcess seems to use internal dynamic (growable) buffers called QRingBuffer. Good.
-    // But are there any stdout buffers as well?
-    // Some solutions say to use unbuffered stdout if possible.
-    // This involves the setbuf and setvbuf system commands.
-    // And QIODevice has a flag:
-    //   "QIODevice::Unbuffered  0x0020  Any buffer in the device is bypassed."
-    // Wondering if that flag affects stdout or just the internal buffers.
-
-    if(!_qproc.waitForFinished(5000)) // 5 secs.
     {
-      isErr = true;
-      errtxt = _qproc.errorString();
+      // Decompress the file to stdout and read it from the process.
+      args << "-d" << "-c" << _fi.filePath();
+
+      _qproc.start(zipName(zipType()), args, mode);
+
+      // TESTING: Hm. Program must finish before we can read? What if the file is very large?
+      // All that data goes into the stdout before we can actually read it? Worried about buffer limits.
+      // QProcess seems to use internal dynamic (growable) buffers called QRingBuffer. Good.
+      // But are there any stdout buffers as well?
+      // Some solutions say to use unbuffered stdout if possible.
+      // This involves the setbuf and setvbuf system commands.
+      // And QIODevice has a flag:
+      //   "QIODevice::Unbuffered  0x0020  Any buffer in the device is bypassed."
+      // Wondering if that flag affects stdout or just the internal buffers.
+
+      if(!_qproc.waitForFinished(5000)) // 5 secs.
+      {
+        isErr = true;
+        errtxt = _qproc.errorString();
+      }
+    }
+    else
+    {
+      // Compress data fed through stdin and write the result to stdout,
+      // which is redirected to the target file. The compressor must NOT be
+      // given the file path as an argument, because it would then ignore
+      // stdin and write the compressed data to stdout (unredirected).
+      args << "-c";
+      _qproc.setStandardOutputFile(_fi.filePath());
+
+      _qproc.start(zipName(zipType()), args, mode);
+
+      // Wait only for startup here. The data has not been written yet,
+      // the process finishes later in close().
+      if(!_qproc.waitForStarted(5000)) // 5 secs.
+      {
+        isErr = true;
+        errtxt = _qproc.errorString();
+      }
     }
   }
   else
@@ -144,6 +167,21 @@ bool File::close()
 {
   if(isCompressed())
   {
+    if(_openMode & QIODevice::WriteOnly)
+    {
+      // Close stdin so the compressor sees EOF, then let it finish writing
+      // the compressed stream (and trailer) to the output file.
+      // Note: QProcess::close() must NOT be used here, it kills the process.
+      _qproc.closeWriteChannel();
+      if(!_qproc.waitForFinished(30000)) // 30 secs.
+      {
+        _qproc.kill();
+        _qproc.waitForFinished();
+        return false;
+      }
+      return _qproc.exitStatus() == QProcess::NormalExit && _qproc.exitCode() == 0;
+    }
+
     _qproc.close();
     return true;
   }
