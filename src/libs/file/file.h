@@ -50,6 +50,7 @@ class File : public QObject
     QFile _qfile;
     QProcess _qproc;
     ZipType _zipType;
+    QIODevice::OpenMode _openMode;
 
     void init();
     QString zipName(ZipType type) const;
@@ -66,6 +67,8 @@ class File : public QObject
     bool open(QIODevice::OpenMode mode);
     void reset();
     bool close();
+    bool remove();
+    bool rename(const QString &newName);
     QIODevice *iodevice();
     ErrorCode error() const;
     QString errorString() const;
