@@ -186,6 +186,7 @@ class MusE : public QMainWindow
     QAction *fileSaveRevisionAction, *fileSaveAsAction, *fileSaveAsNewProjectAction, *fileSaveAsTemplateAction;
     QAction *fileImportMidiAction, *fileExportMidiAction, *fileExportMidiSelectedVisibleAction, *fileExportSelectedPartsAction;
     QAction *fileImportPartAction, *fileImportWaveAction, *fileMoveWaveFiles, *quitAction;
+    QAction *fileMoveProjectAction, *fileArchiveProjectAction;
     QAction *fileCloseAction;
     QAction *editSongInfoAction;
 
@@ -309,6 +310,7 @@ class MusE : public QMainWindow
     // If clear_all is false, it will not touch things like midi ports.
     bool clearSong(bool clear_all = true);
     bool save(const QString&, bool overwriteWarn, bool writeTopwins);
+    void transferProject(bool archive);
     void setUntitledProject();
     void setConfigDefaults();
 
@@ -380,6 +382,8 @@ private slots:
     void importPart();
     void exportMidi(bool selectedVisibleTracksOnly = false, bool selectedPartsOnly = false, bool alignPartsToStart = false);
     void findUnusedWaveFiles();
+    void moveProjectWithSources();
+    void archiveProject();
 
     void toggleTransport(bool);
     void toggleBigTime(bool);

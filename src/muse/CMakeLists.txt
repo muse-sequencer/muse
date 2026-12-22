@@ -88,6 +88,8 @@ QT6_ADD_RESOURCES (muse_qrc_files
 
 file (GLOB core_source_files
       app.cpp
+      projectarchive.cpp
+      projecttransfer.cpp
       audio.cpp
       audio_fifo.cpp
       audioprefetch.cpp
@@ -435,3 +437,7 @@ foreach(subdir ${SubDirs})
       # MESSAGE( STATUS "Adding subdir " ${subdir} )
       ADD_SUBDIRECTORY(${subdir})
 endforeach()
+
+if(BUILD_TESTING)
+      ADD_SUBDIRECTORY(tests)
+endif()

@@ -35,6 +35,8 @@ endif(COMMAND cmake_policy)
 
 project(muse)
 
+include(CTest)
+
 include(FindPkgConfig)
 include(CheckIncludeFile)
 include(CheckIncludeFileCXX)
